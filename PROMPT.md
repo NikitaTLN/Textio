@@ -59,9 +59,19 @@ Pick the format from the file extension. The user can change it from the command
 | Textile | `.textile` | textile-js |
 | Plain text | `.txt` and any other extension | none (show as preformatted text) |
 
-Markdown must support: tables, task lists, strikethrough, autolinks, footnotes, and front matter (hidden in the preview). Code blocks are highlighted with highlight.js core, loading each language only when a block uses it. KaTeX math is a setting and is off by default.
+Markdown must support: tables, task lists, strikethrough, autolinks, footnotes, and front matter (hidden in the preview). Code blocks are highlighted (see Syntax highlighting below). KaTeX math is a setting and is off by default.
 
 Each renderer goes behind one interface, for example `render(source: string, opts): string`, and is loaded only when it is first needed. Adding a format later should mean one new file plus one line in a registry. Re-render the preview only after typing pauses for a moment, not on every keystroke.
+
+## Syntax highlighting
+
+The app has syntax highlighting in both the editor and the preview. It is always on and uses the theme's colors.
+
+- **Editor markup:** the editor highlights the markup of the open file's format: headings, emphasis, strong, links, inline code, quotes, list markers, and comments. Use the CodeMirror language mode for each format. Where no maintained mode exists, write a small one. Plain text has no highlighting.
+- **Code in the editor:** fenced code blocks (and the code blocks of the other formats) are highlighted by their language, such as `js`, `ts`, `py`, `rust`, `json`, `sh`, `html`, and `css`. Load each language only when a block of that language first appears in the file (for example with `@codemirror/language-data`).
+- **Code in the preview:** code blocks are highlighted with highlight.js core, loading each language only when a block uses it. Code in the preview uses the same colors as code in the editor.
+- An unknown or missing language shows the block as plain code. Never block typing or rendering while a language loads.
+- Highlighting must not slow down typing. Test it in the 10,000-line file, including one with many code blocks.
 
 ## The window
 
@@ -112,6 +122,7 @@ Settings are saved in `settings.json` and have a `version` field. Write a migrat
 - A theme is a JSON file with these fields: `id`, `name`, `type` (`light` or `dark`), and `colors`. `colors` has a fixed set of tokens:
   - **UI:** background, surface, border, text, muted text, accent, selection, cursor.
   - **Editor syntax:** heading, emphasis, strong, link, code, quote, list marker, comment.
+  - **Code syntax** (used by the editor and the preview): keyword, string, number, function, type, punctuation, comment.
   - **Preview:** body text, headings, links, inline code, code block background, blockquote border, table border, horizontal rule.
 - Check every theme the app loads against a schema. Write the check by hand; don't add a schema library. If a theme fails, show a quiet notice with the error and don't apply it.
 - **Built-in themes:** four original, calm themes: a light one, a dark one, a sepia one, and a high-contrast one. They are read-only. Their text must reach WCAG AA contrast (4.5:1) against their background. Write a test that checks this.
@@ -134,7 +145,7 @@ Do not build: tabs, a file tree or sidebar, a toolbar, a menu bar, WYSIWYG editi
 1. Read `AGENTS.md` first and follow it. Build each phase on its own branch (for example `feat/scaffold`, `feat/preview`) and open a PR into `main`, following the `git-workflow` skill. Keep the Commands table in `AGENTS.md` and the README up to date as you go.
 2. Build in phases. Each phase must build, pass its tests, and stay inside the performance budgets before you start the next one:
    1. Scaffold: Tauri, CodeMirror, open and save, settings and theme injected at start, and start-time measurement.
-   2. Markdown preview, the preview cycle, the other formats (lazy-loaded), and the status line.
+   2. Markdown preview, the preview cycle, the other formats (lazy-loaded), syntax highlighting in the editor and the preview, and the status line.
    3. Command palette, recent files, and all shortcuts.
    4. Settings storage, migrations, and the settings panel, without themes and fonts yet.
    5. The theme system, the built-in themes, and the theme editor.
@@ -146,10 +157,11 @@ Do not build: tabs, a file tree or sidebar, a toolbar, a menu bar, WYSIWYG editi
 6. **Testing:**
    - Each renderer: a snapshot test on a sample document.
    - Each format: a test that `<script>` and `onerror=` are stripped from the output.
+   - Syntax highlighting: a test that a code block gets highlighted, that its language loads only on first use, and that an unknown language falls back to plain code.
    - Themes: schema checks and the contrast test.
    - Settings: the migration and the fallback for broken settings.
    - Rust: a test that the font-listing command returns a list, and a test that start-up handles a missing or broken settings file.
-7. **Before you call the app done:** build a release and run it. Open one sample file in each format, switch between all the built-in themes, make a custom theme and export it, change all three fonts, and type in a 10,000-line file. Fix anything that breaks or feels slow. Save the sample files in `samples/` and add a few screenshots to the README.
+7. **Before you call the app done:** build a release and run it. Open one sample file in each format and check that the markup and the code blocks are highlighted, switch between all the built-in themes, make a custom theme and export it, change all three fonts, and type in a 10,000-line file. Fix anything that breaks or feels slow. Save the sample files in `samples/` and add a few screenshots to the README.
 
 ## When you finish
 
