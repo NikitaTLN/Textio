@@ -19,15 +19,27 @@
         session: file ? { lastFile: file, cursor: 0 } : null,
         restore: true,
         open: null,
+        notices: [],
         measure: false,
       };
       window.calls = [];
+      window.custom = {};
       window.__TAURI_INTERNALS__ = {
         metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
         transformCallback: () => 1,
         async invoke(cmd, args) {
           window.calls.push([cmd, args]);
           if (cmd === 'read_file') return (await fetch(args.path)).text();
+          // Themes: the four built-in ones plus whatever this page saved.
+          const builtin = ['paper', 'ink', 'sepia', 'contrast'];
+          const theme = async (id) => window.custom[id] ?? (await fetch(`/src/themes/${id}.json`)).json();
+          if (cmd === 'load_theme') return theme(args.id);
+          if (cmd === 'save_theme') window.custom[args.theme.id] = args.theme;
+          if (cmd === 'delete_theme') delete window.custom[args.id];
+          if (cmd === 'list_themes') {
+            const ids = [...builtin, ...Object.keys(window.custom).sort()];
+            return Promise.all(ids.map(async (id) => ({ id, builtin: builtin.includes(id), theme: await theme(id) })));
+          }
           return null;
         },
       };

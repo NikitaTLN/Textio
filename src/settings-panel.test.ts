@@ -2,14 +2,13 @@ import { expect, test, vi } from 'vitest';
 import { defaults, valid, type Settings } from './settings';
 
 vi.mock('./settings-panel.css', () => ({}));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 const { sections } = await import('./settings-panel');
 
 const rows = sections.flatMap((section) => section.rows);
 
-test('every setting has exactly one row, except the ones without a control yet', () => {
-  // The version is not a choice, and the theme pickers arrive with the theme editor.
-  const hidden = ['version', 'lightTheme', 'darkTheme'];
-  const expected = Object.keys(defaults).filter((key) => !hidden.includes(key)).sort();
+test('every setting has exactly one row', () => {
+  const expected = Object.keys(defaults).filter((key) => key !== 'version').sort();
   expect(rows.map((row) => row.key).sort()).toEqual(expected);
 });
 

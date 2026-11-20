@@ -20,13 +20,23 @@ import {
 import { formatFor, formats, type Format } from './formats/registry';
 import { shortcut } from './keys';
 import { adoptSettings, initSettings, onSettingChange, setSetting, settings } from './settings';
-import { applyTheme, pickTheme } from './theme';
+import { notice } from './notice';
+import { applyTheme, pickTheme, validateTheme, type Theme } from './theme';
 
 const boot = window.__TEXTIO__;
 initSettings(boot.settings, (all) => void invoke('save_settings', { settings: all }).catch(console.warn));
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
-const theme = () => pickTheme(settings().mode, boot.themes, systemDark.matches);
+const slots = ['light', 'dark'] as const;
+let themes = boot.themes;
+// A theme that fails the schema check is not applied: its slot gets a built-in one.
+for (const slot of slots) {
+  const problem = validateTheme(themes[slot]);
+  if (!problem) continue;
+  boot.notices.push(`The theme "${settings()[`${slot}Theme`]}" can't be used: ${problem}.`);
+  themes[slot] = await invoke<Theme>('load_theme', { id: slot === 'light' ? 'paper' : 'ink' });
+}
+const theme = () => pickTheme(settings().mode, themes, systemDark.matches);
 applyTheme(theme());
 
 const editorOptions = (): EditorOptions => settings();
@@ -107,6 +117,7 @@ const fixed: Action[] = [
   { title: 'Replace', keys: ['Mod-Alt-f', 'Mod-h'], run: () => find(true) },
   { title: 'Command Palette', keys: ['Mod-k'], run: palette },
   { title: 'Settings', keys: ['Mod-,'], run: openSettings },
+  { title: 'Themes', run: openThemes },
   { title: 'Toggle Status Line', keys: ['Mod-/'], run: () => setSetting('statusLine', !settings().statusLine) },
   { title: 'Toggle Vim Keys', run: () => setSetting('vimKeys', !settings().vimKeys) },
   { title: 'Zoom In', keys: ['Mod-=', 'Mod-Shift-+'], run: () => zoom(0.1) },
@@ -126,7 +137,13 @@ async function palette(): Promise<void> {
 }
 
 async function openSettings(): Promise<void> {
-  (await import('./settings-panel')).toggleSettings({ actions, recentCount: () => recentFiles().length, clearRecent });
+  themeEditor?.closeThemes();
+  (settingsPanel ??= await import('./settings-panel')).toggleSettings({
+    actions,
+    openThemes,
+    recentCount: () => recentFiles().length,
+    clearRecent,
+  });
 }
 
 // Capture, so these win over the editor's own bindings for the same keys.
@@ -143,9 +160,43 @@ window.addEventListener(
   true,
 );
 
+let background = theme().colors.background;
+
+/** Shows the theme for the current mode, after the mode or a theme changed. */
 function applyMode(): void {
   applyTheme(theme());
-  void invoke('set_background', { color: theme().colors.background });
+  if (background === theme().colors.background) return;
+  background = theme().colors.background!;
+  void invoke('set_background', { color: background });
+}
+
+/** Loads the theme a slot points at, after the choice or the theme's file changed. */
+async function loadTheme(slot: (typeof slots)[number]): Promise<void> {
+  const id = settings()[`${slot}Theme`];
+  try {
+    const loaded = await invoke<unknown>('load_theme', { id });
+    const problem = validateTheme(loaded);
+    if (problem) throw problem;
+    themes = { ...themes, [slot]: loaded as Theme };
+    applyMode();
+  } catch (problem) {
+    notice(`The theme "${id}" can't be used: ${problem}.`);
+  }
+}
+
+/** Shows a theme that is being edited, if this window uses it. */
+function previewTheme(edited: Theme): void {
+  for (const slot of slots) if (settings()[`${slot}Theme`] === edited.id) themes = { ...themes, [slot]: edited };
+  applyMode();
+}
+
+// Only one panel is open at a time.
+let settingsPanel: typeof import('./settings-panel') | undefined;
+let themeEditor: typeof import('./theme-editor') | undefined;
+
+async function openThemes(): Promise<void> {
+  settingsPanel?.closeSettings();
+  void (themeEditor ??= await import('./theme-editor')).toggleThemes(previewTheme);
 }
 
 const editorKeys: ReadonlySet<string> = new Set(['wordWrap', 'lineNumbers', 'highlightLine', 'tabSize', 'indentWithTabs', 'spellCheck']);
@@ -153,6 +204,8 @@ const editorKeys: ReadonlySet<string> = new Set(['wordWrap', 'lineNumbers', 'hig
 // Every change takes effect right away, wherever it was made.
 onSettingChange((key) => {
   if (key === 'mode') applyMode();
+  else if (key === 'lightTheme') void loadTheme('light');
+  else if (key === 'darkTheme') void loadTheme('dark');
   else if (key === 'vimKeys') void applyVim();
   else if (key === 'statusLine') void showStatus();
   else if (key === 'math' || key === 'showFrontMatter') void preview?.refreshView(true);
@@ -184,6 +237,7 @@ if (boot.open) {
 }
 
 editor.view.focus();
+if (boot.notices.length) notice(boot.notices.join(' '));
 if (settings().vimKeys) void applyVim();
 if (settings().statusLine) void showStatus();
 
@@ -198,5 +252,8 @@ if (boot.measure) {
 // For those, listen first, then take what came before.
 void getCurrentWindow().listen('settings-saved', (event) => adoptSettings(event.payload));
 void getCurrentWindow().listen('open-settings', openSettings);
+void getCurrentWindow().listen('theme-saved', (event) => {
+  for (const slot of slots) if (settings()[`${slot}Theme`] === event.payload) void loadTheme(slot);
+});
 await getCurrentWindow().listen('open-request', openPending);
 void openPending();

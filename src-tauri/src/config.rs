@@ -5,8 +5,12 @@ use std::path::{Path, PathBuf};
 use tauri::webview::Color;
 use tauri::{AppHandle, Manager};
 
-const PAPER: &str = include_str!("../../src/themes/paper.json");
-const INK: &str = include_str!("../../src/themes/ink.json");
+const BUILTIN: [(&str, &str); 4] = [
+    ("paper", include_str!("../../src/themes/paper.json")),
+    ("ink", include_str!("../../src/themes/ink.json")),
+    ("sepia", include_str!("../../src/themes/sepia.json")),
+    ("contrast", include_str!("../../src/themes/contrast.json")),
+];
 
 /// Where settings.json, session.json, and themes/ live. `TEXTIO_CONFIG_DIR`
 /// overrides it, so tests and measurements can run against a clean folder.
@@ -28,26 +32,76 @@ fn read_json(path: &Path) -> Value {
     })
 }
 
-fn parse_theme(text: &str) -> Option<Value> {
-    let theme: Value = serde_json::from_str(text).ok()?;
-    theme["colors"]["background"].is_string().then_some(theme)
+fn builtin(id: &str) -> Option<Value> {
+    let (_, json) = BUILTIN.iter().find(|(builtin, _)| *builtin == id)?;
+    Some(serde_json::from_str(json).expect("built-in themes are valid JSON"))
 }
 
-/// The theme with this id: a built-in one, or a custom one from `themes/`.
-/// A missing or broken theme falls back to the built-in `fallback`.
-fn theme(dir: &Path, id: &str, fallback: &'static str) -> Value {
-    let found = match id {
-        "paper" => parse_theme(PAPER),
-        "ink" => parse_theme(INK),
-        // The id becomes a file name, so it must not be able to leave the folder.
-        _ if !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) => {
-            std::fs::read_to_string(dir.join("themes").join(format!("{id}.json")))
-                .ok()
-                .and_then(|text| parse_theme(&text))
-        }
-        _ => None,
+/// A custom theme is the file `themes/<id>.json`, so an id must be a safe file
+/// name and must not shadow a built-in theme.
+fn custom_path(dir: &Path, id: &str) -> Result<PathBuf, String> {
+    let safe = !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-_".contains(c));
+    if !safe || BUILTIN.iter().any(|(builtin, _)| *builtin == id) {
+        return Err(format!("\"{id}\" can't be used as the id of a custom theme"));
+    }
+    Ok(dir.join("themes").join(format!("{id}.json")))
+}
+
+/// The theme with this id, built-in or custom, as it is in its file. The page
+/// checks it against the schema. The id always comes from the file name.
+pub fn load_theme(dir: &Path, id: &str) -> Result<Value, String> {
+    if let Some(theme) = builtin(id) {
+        return Ok(theme);
+    }
+    let text = std::fs::read_to_string(custom_path(dir, id)?).map_err(|_| format!("the theme \"{id}\" was not found"))?;
+    let mut theme: Value = serde_json::from_str(&text).map_err(|err| format!("the theme \"{id}\" is not valid JSON: {err}"))?;
+    if let Some(object) = theme.as_object_mut() {
+        object.insert("id".into(), id.into());
+    }
+    Ok(theme)
+}
+
+/// Every theme: the built-in ones first, then the custom ones by id. A custom
+/// theme that can't be read is listed with its error instead of its content.
+pub fn list_themes(dir: &Path) -> Vec<Value> {
+    let mut themes: Vec<Value> = BUILTIN.iter().map(|(id, _)| json!({ "id": id, "builtin": true, "theme": builtin(id) })).collect();
+    let mut ids: Vec<String> = std::fs::read_dir(dir.join("themes"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| Some(entry.file_name().to_str()?.strip_suffix(".json")?.to_owned()))
+        .filter(|id| custom_path(dir, id).is_ok())
+        .collect();
+    ids.sort();
+    for id in ids {
+        themes.push(match load_theme(dir, &id) {
+            Ok(theme) => json!({ "id": id, "builtin": false, "theme": theme }),
+            Err(error) => json!({ "id": id, "builtin": false, "error": error }),
+        });
+    }
+    themes
+}
+
+pub fn save_theme(dir: &Path, theme: &Value) -> Result<(), String> {
+    let path = custom_path(dir, theme["id"].as_str().unwrap_or(""))?;
+    let write = || -> std::io::Result<()> {
+        std::fs::create_dir_all(dir.join("themes"))?;
+        std::fs::write(path, serde_json::to_string_pretty(theme)?)
     };
-    found.unwrap_or_else(|| parse_theme(fallback).expect("built-in themes are valid"))
+    write().map_err(|err| err.to_string())
+}
+
+pub fn delete_theme(dir: &Path, id: &str) -> Result<(), String> {
+    std::fs::remove_file(custom_path(dir, id)?).map_err(|err| err.to_string())
+}
+
+/// The theme for one of the two slots at start. A theme that can't be loaded
+/// is replaced by `fallback`, with a line for the page to show.
+fn start_theme(dir: &Path, id: &str, fallback: &str, notices: &mut Vec<String>) -> Value {
+    load_theme(dir, id).unwrap_or_else(|problem| {
+        notices.push(format!("Using the theme {fallback} instead: {problem}."));
+        builtin(fallback).expect("the fallback is a built-in theme")
+    })
 }
 
 pub struct Boot {
@@ -75,8 +129,9 @@ impl Boot {
 /// it should open instead.
 pub fn boot(dir: &Path, measure: bool, restore: bool, open: Option<Value>) -> Boot {
     let settings = read_json(&dir.join("settings.json"));
-    let light = theme(dir, settings["lightTheme"].as_str().unwrap_or("paper"), PAPER);
-    let dark = theme(dir, settings["darkTheme"].as_str().unwrap_or("ink"), INK);
+    let mut notices = Vec::new();
+    let light = start_theme(dir, settings["lightTheme"].as_str().unwrap_or("paper"), "paper", &mut notices);
+    let dark = start_theme(dir, settings["darkTheme"].as_str().unwrap_or("ink"), "ink", &mut notices);
     let background = |theme: &Value, fallback| {
         let (r, g, b) = theme["colors"]["background"].as_str().and_then(parse_hex).unwrap_or(fallback);
         Color(r, g, b, 255)
@@ -93,6 +148,7 @@ pub fn boot(dir: &Path, measure: bool, restore: bool, open: Option<Value>) -> Bo
         "session": read_json(&dir.join("session.json")),
         "restore": restore,
         "open": open,
+        "notices": notices,
         "measure": measure,
     });
     Boot { script: format!("window.__TEXTIO__ = {data};"), ..boot }
@@ -172,16 +228,64 @@ mod tests {
     }
 
     #[test]
-    fn custom_theme_loads_and_a_broken_one_falls_back() {
+    fn a_custom_theme_loads_and_a_broken_one_falls_back_with_a_notice() {
         let dir = temp("custom");
-        std::fs::write(dir.join("themes/mine.json"), r##"{"id": "mine", "colors": {"background": "#102030"}}"##).unwrap();
+        std::fs::write(dir.join("themes/mine.json"), r##"{"id": "other", "colors": {"background": "#102030"}}"##).unwrap();
         std::fs::write(dir.join("themes/bad.json"), "nope").unwrap();
         std::fs::write(dir.join("settings.json"), r#"{"mode": "light", "lightTheme": "mine", "darkTheme": "bad"}"#).unwrap();
         let boot = boot(&dir, false, true, None);
         let data = data(&boot);
+        // The id is the file name, whatever the file says.
         assert_eq!(data["themes"]["light"]["id"], "mine");
         assert_eq!(data["themes"]["dark"]["id"], "ink");
         assert_eq!(boot.background(true), Color(0x10, 0x20, 0x30, 255));
+        let notices = data["notices"].as_array().unwrap();
+        assert_eq!(notices.len(), 1);
+        assert!(notices[0].as_str().unwrap().contains("\"bad\" is not valid JSON"), "{notices:?}");
+    }
+
+    #[test]
+    fn a_theme_that_is_gone_falls_back_with_a_notice() {
+        let dir = temp("gone");
+        std::fs::write(dir.join("settings.json"), r#"{"lightTheme": "sepia", "darkTheme": "deleted"}"#).unwrap();
+        let data = data(&boot(&dir, false, true, None));
+        assert_eq!(data["themes"]["light"]["id"], "sepia");
+        assert_eq!(data["themes"]["dark"]["id"], "ink");
+        assert!(data["notices"][0].as_str().unwrap().contains("\"deleted\" was not found"));
+    }
+
+    #[test]
+    fn custom_themes_are_saved_listed_and_deleted_as_files() {
+        let dir = temp("store");
+        let names = |dir: &Path| list_themes(dir).iter().map(|t| t["id"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+        assert_eq!(names(&dir), ["paper", "ink", "sepia", "contrast"]);
+
+        save_theme(&dir, &json!({ "id": "zebra", "name": "Zebra" })).unwrap();
+        save_theme(&dir, &json!({ "id": "apple", "name": "Apple" })).unwrap();
+        std::fs::write(dir.join("themes/broken.json"), "{").unwrap();
+        std::fs::write(dir.join("themes/notes.txt"), "not a theme").unwrap();
+        let themes = list_themes(&dir);
+        assert_eq!(names(&dir), ["paper", "ink", "sepia", "contrast", "apple", "broken", "zebra"]);
+        assert_eq!(themes[0]["builtin"], true);
+        assert_eq!(themes[4]["builtin"], false);
+        assert_eq!(themes[4]["theme"]["name"], "Apple");
+        assert!(themes[5]["error"].as_str().unwrap().contains("not valid JSON"));
+        assert_eq!(load_theme(&dir, "zebra").unwrap()["name"], "Zebra");
+
+        delete_theme(&dir, "apple").unwrap();
+        assert!(!dir.join("themes/apple.json").exists());
+        assert!(load_theme(&dir, "apple").is_err());
+    }
+
+    #[test]
+    fn a_theme_id_cannot_leave_the_folder_or_replace_a_built_in_theme() {
+        let dir = temp("ids");
+        for id in ["../evil", "a/b", "", "Paper", "paper", "ink", "with space", ".hidden"] {
+            assert!(save_theme(&dir, &json!({ "id": id })).is_err(), "{id}");
+            assert!(delete_theme(&dir, id).is_err(), "{id}");
+        }
+        assert!(save_theme(&dir, &json!({ "name": "no id" })).is_err());
+        assert_eq!(load_theme(&dir, "paper").unwrap()["name"], "Paper");
     }
 
     #[test]

@@ -1,4 +1,6 @@
+import { invoke } from '@tauri-apps/api/core';
 import type { Action } from './actions';
+import { el, restoreFocus, trapKeys } from './dom';
 import { formats } from './formats/registry';
 import { keyLabel } from './keys';
 import { onSettingChange, resetSettings, setSettings, settings, valid, type Settings } from './settings';
@@ -10,6 +12,7 @@ type Row = { key: Key; label: string } & (
   | { kind: 'number'; min: number; max: number; step: number; unit?: string }
   | { kind: 'text'; placeholder: string }
   | { kind: 'choice'; options: [value: string, label: string][] }
+  | { kind: 'theme' }
 );
 
 const size = { kind: 'number', min: 8, max: 72, step: 1, unit: 'px' } as const;
@@ -23,6 +26,8 @@ export const sections: { title: string; rows: Row[] }[] = [
     title: 'Appearance',
     rows: [
       { key: 'mode', label: 'Mode', kind: 'choice', options: [['system', 'Follow the system'], ['light', 'Light'], ['dark', 'Dark']] },
+      { key: 'lightTheme', label: 'Light theme', kind: 'theme' },
+      { key: 'darkTheme', label: 'Dark theme', kind: 'theme' },
       { key: 'zoom', label: 'Zoom', kind: 'number', min: 0.5, max: 3, step: 0.1 },
       { key: 'statusLine', label: 'Status line', kind: 'toggle' },
     ],
@@ -73,24 +78,16 @@ export const sections: { title: string; rows: Row[] }[] = [
 
 export interface PanelHost {
   actions: () => Action[];
+  openThemes: () => void;
   recentCount: () => number;
   clearRecent: () => void;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props: Partial<HTMLElementTagNameMap[K]> = {},
-  ...children: (Node | string)[]
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  Object.assign(node, props).append(...children);
-  return node;
 }
 
 // The value's type depends on the row; `setSettings` checks it before using it.
 const set = (key: Key, value: unknown) => setSettings({ [key]: value } as Partial<Settings>);
 
 let panel: HTMLElement | undefined;
+let release: () => void = () => {};
 let shown = 0;
 /** Puts the current value of a setting back into its control. */
 const refresh = new Map<Key, () => void>();
@@ -103,10 +100,19 @@ function control(row: Row): HTMLElement {
     refresh.set(row.key, () => (box.checked = value() as boolean));
     return box;
   }
-  if (row.kind === 'choice') {
-    const select = el('select', {}, ...row.options.map(([id, label]) => el('option', { value: id }, label)));
+  if (row.kind === 'choice' || row.kind === 'theme') {
+    const options = (list: [string, string][]) => list.map(([id, label]) => el('option', { value: id }, label));
+    const select = el('select', {}, ...options(row.kind === 'choice' ? row.options : [[value() as string, value() as string]]));
     select.onchange = () => set(row.key, select.value);
     refresh.set(row.key, () => (select.value = value() as string));
+    if (row.kind === 'theme') {
+      // The list of themes is read from disk, so it arrives a moment later.
+      void invoke<{ id: string; theme?: { name?: unknown } }[]>('list_themes').then((themes) => {
+        const named = themes.filter((t) => typeof t.theme?.name === 'string');
+        select.replaceChildren(...options(named.map((t) => [t.id, t.theme!.name as string])));
+        select.value = value() as string;
+      });
+    }
     return select;
   }
   if (row.kind === 'text') {
@@ -142,6 +148,11 @@ function page(index: number, host: PanelHost): HTMLElement {
   const reset = el('button', { className: 'reset' }, 'Reset to defaults');
   reset.onclick = () => resetSettings(section.rows.map((row) => row.key));
   const extra: HTMLElement[] = [];
+  if (section.title === 'Appearance') {
+    const edit = el('button', {}, 'Edit themes…');
+    edit.onclick = host.openThemes;
+    extra.push(el('div', { className: 'row' }, 'Make and change themes', edit));
+  }
   if (section.title === 'Files') {
     const clear = el('button', { disabled: host.recentCount() === 0 }, 'Clear');
     clear.onclick = () => {
@@ -157,6 +168,7 @@ function page(index: number, host: PanelHost): HTMLElement {
 }
 
 export function closeSettings(): void {
+  release();
   panel?.remove();
   panel = undefined;
 }
@@ -183,24 +195,13 @@ export function toggleSettings(host: PanelHost): void {
   };
   const done = () => {
     closeSettings();
-    before?.focus();
+    restoreFocus(before);
   };
   close.onclick = done;
   root.onmousedown = (e) => {
     if (e.target === root) done();
   };
-  root.onkeydown = (e) => {
-    if (e.key === 'Escape') done();
-    else if (e.key === 'Tab') {
-      // Keep the focus inside the panel.
-      const stops = Array.from(sheet.querySelectorAll<HTMLElement>('button:not(:disabled), input, select'));
-      const edge = e.shiftKey ? stops[0] : stops.at(-1);
-      if (document.activeElement !== edge) return;
-      (e.shiftKey ? stops.at(-1) : stops[0])?.focus();
-      e.preventDefault();
-    } else return;
-    e.stopPropagation();
-  };
+  release = trapKeys(sheet, done);
 
   document.body.append(root);
   select(shown);

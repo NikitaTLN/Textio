@@ -53,6 +53,30 @@ export const nonTextTokens: ReadonlySet<string> = new Set([
   'preview-rule',
 ]);
 
+/** The ids of the themes that ship with Textio. They are read-only. */
+export const builtinThemes: readonly string[] = ['paper', 'ink', 'sepia', 'contrast'];
+
+/** Checks a theme against the schema. Returns what is wrong with it, or null
+    when it can be used. */
+export function validateTheme(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return 'it is not a theme object';
+  const theme = value as Record<string, unknown>;
+  if (typeof theme.id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(theme.id)) {
+    return '"id" must be lowercase letters, digits, "-" or "_"';
+  }
+  if (typeof theme.name !== 'string' || !theme.name.trim()) return '"name" is missing';
+  if (theme.type !== 'light' && theme.type !== 'dark') return '"type" must be "light" or "dark"';
+  const colors = theme.colors;
+  if (typeof colors !== 'object' || colors === null || Array.isArray(colors)) return '"colors" is missing';
+  for (const token of tokens) {
+    const color = (colors as Record<string, unknown>)[token];
+    if (color === undefined) return `the color "${token}" is missing`;
+    if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) return `the color "${token}" must look like #1a2b3c`;
+  }
+  const extra = Object.keys(colors).find((key) => !(tokens as readonly string[]).includes(key));
+  return extra === undefined ? null : `"${extra}" is not a color Textio knows`;
+}
+
 export function pickTheme(
   mode: 'light' | 'dark' | 'system',
   themes: { light: Theme; dark: Theme },
