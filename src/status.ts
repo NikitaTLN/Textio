@@ -26,12 +26,11 @@ export function refreshStatus(): void {
 }
 
 /** Shows or hides the small line at the bottom: format, word count, cursor position. */
-export function toggleStatus(from: typeof source): void {
+export function setStatus(from: typeof source, on: boolean): void {
   source = from;
   if (!bar) {
     bar = document.createElement('footer');
     bar.id = 'status';
-    bar.hidden = true;
     document.body.append(bar);
     source.editor.onUpdate((update) => {
       write();
@@ -42,6 +41,6 @@ export function toggleStatus(from: typeof source): void {
       }
     });
   }
-  bar.hidden = !bar.hidden;
+  bar.hidden = !on;
   count();
 }

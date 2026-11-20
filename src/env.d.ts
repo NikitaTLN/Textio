@@ -9,6 +9,8 @@ declare global {
       settings: unknown;
       themes: { light: Theme; dark: Theme };
       session: unknown;
+      /** False in a window opened with New Window: it starts empty. */
+      restore: boolean;
       measure: boolean;
     };
   }

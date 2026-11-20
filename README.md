@@ -7,8 +7,8 @@ Open it and you get a page of text, nothing else. Call up the preview, the
 command palette, settings, themes, and fonts when you need them.
 
 **Status:** in progress. You can write and read: the editor with syntax
-highlighting, the rendered view, six formats, and the status line work. The
-command palette, settings panel, theme editor, and font picker come next.
+highlighting, the rendered view, six formats, the command palette, and Vim
+keys work. The settings panel, theme editor, and font picker come next.
 [`PROMPT.md`](PROMPT.md) is the product brief. Agent instructions are in
 [`AGENTS.md`](AGENTS.md).
 
@@ -42,12 +42,24 @@ On macOS, use Cmd instead of Ctrl.
 
 | Action | Shortcut |
 |---|---|
+| Command palette: every action, searchable | `Ctrl+K` |
 | New | `Ctrl+N` |
+| New window | `Ctrl+Shift+N` |
 | Open | `Ctrl+O`, or drop a file on the window |
 | Save | `Ctrl+S` |
 | Save As | `Ctrl+Shift+S` |
 | Switch between edit and view | `Ctrl+E` |
+| Find | `Ctrl+F` |
+| Replace | `Ctrl+H` (`Cmd+Option+F` on macOS) |
 | Status line (format, words, cursor) | `Ctrl+/` |
+| Zoom in, out, reset | `Ctrl +`, `Ctrl -`, `Ctrl 0` |
+
+Only in the command palette: **Toggle Vim Keys**, **Format: …** to change the
+format of the open document, **Open Recent: …** for the last 10 files, and
+**Clear Recent Files**.
+
+With Vim keys on, the editor works like Vim's normal, insert, and visual modes,
+and `:w`, `:q`, and `:wq` save and close.
 
 Textio reopens the last file at the same cursor position, and asks before
 closing a window with unsaved changes.

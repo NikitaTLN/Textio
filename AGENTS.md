@@ -27,8 +27,8 @@ The brief is built in seven phases, one branch and PR each:
 |---|---|---|
 | 1 | Scaffold: Tauri, CodeMirror, open and save, settings and theme injected at start, start-time measurement | done |
 | 2 | Edit and view modes, formats, syntax highlighting, status line | done |
-| 3 | Command palette, recent files, all shortcuts | not started |
-| 4 | Settings storage, migrations, settings panel | not started |
+| 3 | Command palette, recent files, all shortcuts, saved settings, Vim keys | done |
+| 4 | Settings migrations and the settings panel (`Ctrl+,`) | not started |
 | 5 | Theme system, built-in themes, theme editor | not started |
 | 6 | Font listing, font picker, font settings | not started |
 | 7 | HTML export, autosave, file watching, focus mode, typewriter scrolling | not started |
@@ -39,6 +39,8 @@ Where the build differs from the brief, on the owner's instruction:
   syntax highlighting, nothing rendered) and the view (the rendered document).
   There is no split view, so no divider and no scroll sync.
 - **macOS is supported** next to Linux and Windows.
+- **Vim keys** are a setting (`vimKeys`, off by default), toggled from the
+  command palette. `:w`, `:q`, and `:wq` work.
 
 ## Hard rules
 
@@ -107,7 +109,7 @@ bring that back. Set `TEXTIO_CONFIG_DIR` to run against another config folder.
 | Release binary only | `pnpm tauri build --no-bundle` |
 | Release build with installers | `pnpm tauri build` |
 | Look at the UI in a browser | `pnpm dev`, then open `http://localhost:1420/dev.html?file=/samples/sample.md` |
-| Start time | `pnpm measure` (runs the release binary with `--measure-startup` 10 times; reports the median, fails over 300 ms) |
+| Start time | `pnpm measure` (runs the release binary with `--measure-startup` 10 times; reports the median, fails over the budget) |
 
 Keep this table up to date when commands change.
 
@@ -121,10 +123,12 @@ Keep this table up to date when commands change.
   from `src/modes/stream.ts`.
 - **New theme token:** add it to the schema, every built-in theme, the theme
   editor's sample document, and the contrast test if it is a text color.
-- **New setting:** a default, a migration if the shape changes (bump
-  `version`), a fallback for bad values, and a row in the settings panel. If it
+- **New setting:** a default and a validator in `src/settings.ts`, a migration
+  if the shape changes (bump `version`), and a row in the settings panel once
+  it exists. Change it with `setSetting()`, which applies and saves it. If it
   is an action, add it to the command palette too.
-- **New action:** it must be in the command palette. A shortcut is optional.
+- **New action:** add it to the `fixed` list in `src/main.ts`. That puts it in
+  the command palette; `keys` gives it a shortcut, which is optional.
 
 ## Code style
 

@@ -11,6 +11,10 @@ let path: string | null = null;
 let dirty = false;
 /** The file used CRLF line ends when it was read, so it is written back that way. */
 let crlf = false;
+/** The files opened or saved last, newest first. */
+let recent: string[] = [];
+
+const RECENT_MAX = 10;
 
 export const baseName = (p: string) => p.split(/[\\/]/).pop() || p;
 
@@ -23,9 +27,10 @@ function setDirty(value: boolean, force = false): void {
   void getCurrentWindow().setTitle(windowTitle(path, dirty));
 }
 
-export function initFiles(e: Editor, onDocument: typeof documentChanged): void {
+export function initFiles(e: Editor, onDocument: typeof documentChanged, recentFiles: unknown = []): void {
   editor = e;
   documentChanged = onDocument;
+  recent = Array.isArray(recentFiles) ? recentFiles.filter((p) => typeof p === 'string').slice(0, RECENT_MAX) : [];
   setDirty(false, true);
   documentChanged(path);
 }
@@ -36,13 +41,25 @@ export const markChanged = () => setDirty(true);
 export function saveSession(): Promise<void> {
   const cursor = editor.view.state.selection.main.head;
   // A failed write only loses the cursor position, so it isn't worth a notice.
-  return invoke<void>('save_session', { session: { lastFile: path, cursor } }).catch(console.warn);
+  return invoke<void>('save_session', { session: { lastFile: path, cursor, recent } }).catch(console.warn);
+}
+
+export const recentFiles = (): readonly string[] => recent;
+
+export function clearRecent(): void {
+  recent = [];
+  void saveSession();
+}
+
+function remember(p: string | null): void {
+  if (p) recent = [p, ...recent.filter((other) => other !== p)].slice(0, RECENT_MAX);
 }
 
 function show(text: string, cursor: number, p: string | null): void {
   crlf = text.includes('\r\n');
   editor.setDoc(text, cursor);
   path = p;
+  remember(p);
   setDirty(false, true);
   void saveSession();
   documentChanged(path);
@@ -94,6 +111,7 @@ export async function saveFile(as = false): Promise<boolean> {
   }
   const moved = target !== path;
   path = target;
+  remember(target);
   // Anything typed while the write was running is still unsaved.
   setDirty(editor.view.state.doc !== doc, true);
   void saveSession();

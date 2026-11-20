@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { defaults, loadSettings } from './settings';
+import { defaults, initSettings, loadSettings, onSettingChange, setSetting, settings } from './settings';
 
 test('no settings file gives the defaults without a warning', () => {
   const warn = vi.fn();
@@ -30,4 +30,25 @@ test('an unknown key is ignored with a warning', () => {
   const warn = vi.fn();
   expect(loadSettings({ telemetry: true }, warn)).toEqual(defaults);
   expect(warn).toHaveBeenCalledWith(expect.stringContaining('telemetry'));
+});
+
+test('changing a setting applies it, saves it, and tells listeners; a bad value does nothing', () => {
+  const style = { setProperty: vi.fn() };
+  vi.stubGlobal('document', { documentElement: { style } });
+  const save = vi.fn();
+  const heard = vi.fn();
+  initSettings({ zoom: 1.5 }, save);
+  onSettingChange(heard);
+  expect(style.setProperty).toHaveBeenCalledWith('--editor-size', '24px');
+
+  setSetting('vimKeys', true);
+  expect(settings().vimKeys).toBe(true);
+  expect(save).toHaveBeenCalledWith({ ...defaults, zoom: 1.5, vimKeys: true });
+  expect(heard).toHaveBeenCalledWith('vimKeys');
+
+  setSetting('zoom', 99);
+  setSetting('vimKeys', true);
+  expect(settings().zoom).toBe(1.5);
+  expect(save).toHaveBeenCalledTimes(1);
+  vi.unstubAllGlobals();
 });
