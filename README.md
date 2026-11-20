@@ -10,6 +10,12 @@ command palette, settings, themes, and fonts when you need them.
 that brief; agent instructions are in [`AGENTS.md`](AGENTS.md). It is built and
 measured on macOS so far; Linux and Windows builds are untested.
 
+| Edit: the raw text, colored | View: the rendered document |
+|---|---|
+| ![The editor showing a Markdown file with its markup colored, in the dark Ink theme](docs/screenshots/edit.png) | ![The same file rendered, in the light Paper theme](docs/screenshots/view.png) |
+
+![Focus mode and typewriter scrolling in a custom theme: only the paragraph with the cursor is bright, and it sits in the middle of the window](docs/screenshots/focus.png)
+
 ## Two modes
 
 - **Edit:** the raw text, exactly as it is in the file. Nothing is rendered;

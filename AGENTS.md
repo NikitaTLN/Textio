@@ -17,11 +17,11 @@ The goals, in order. When a feature conflicts with one, the goal wins:
 
 ## Status
 
-In progress. [`PROMPT.md`](PROMPT.md) is the full product brief and the spec for
-the first build. Read it before any work. When the code and the brief disagree,
+The first build is complete. [`PROMPT.md`](PROMPT.md) is the product brief it
+was built from; read it before any work. When the code and the brief disagree,
 ask before changing either.
 
-The brief is built in seven phases, one branch and PR each:
+The brief was built in seven phases, one branch and PR each:
 
 | Phase | What | State |
 |---|---|---|
@@ -98,6 +98,12 @@ Layout:
 | `scripts/` | The bundle-size and start-time checks |
 | `samples/` | One sample document per format |
 | `dev.html` | The frontend in a plain browser with a fake Rust side |
+| `docs/screenshots/` | The pictures in the README, taken from the real app |
+
+Checking the UI: use `dev.html` for anything you click or type. The real app
+can only be photographed, and a Textio window that is not in front skips
+layout and animation, so line numbers look bunched and focus mode looks off
+there. That is the hidden window, not a bug.
 
 How start-up works: Rust reads `settings.json`, both active themes, and
 `session.json` from the app config folder, and hands them to the page as
