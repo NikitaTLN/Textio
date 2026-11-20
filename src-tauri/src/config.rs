@@ -6,7 +6,7 @@ use tauri::webview::Color;
 use tauri::{AppHandle, Manager};
 
 /// The themes that ship with Textio, in the order they are listed.
-const BUILTIN: [(&str, &str); 10] = [
+const BUILTIN: [(&str, &str); 16] = [
     ("paper", include_str!("../../src/themes/paper.json")),
     ("ink", include_str!("../../src/themes/ink.json")),
     ("sepia", include_str!("../../src/themes/sepia.json")),
@@ -17,6 +17,12 @@ const BUILTIN: [(&str, &str); 10] = [
     ("night", include_str!("../../src/themes/night.json")),
     ("forest", include_str!("../../src/themes/forest.json")),
     ("dusk", include_str!("../../src/themes/dusk.json")),
+    ("claude-light", include_str!("../../src/themes/claude-light.json")),
+    ("claude-dark", include_str!("../../src/themes/claude-dark.json")),
+    ("codex-light", include_str!("../../src/themes/codex-light.json")),
+    ("codex-dark", include_str!("../../src/themes/codex-dark.json")),
+    ("vscode-light", include_str!("../../src/themes/vscode-light.json")),
+    ("vscode-dark", include_str!("../../src/themes/vscode-dark.json")),
 ];
 
 /// Where settings.json, session.json, and themes/ live. `TEXTIO_CONFIG_DIR`
@@ -265,19 +271,21 @@ mod tests {
     fn custom_themes_are_saved_listed_and_deleted_as_files() {
         let dir = temp("store");
         let names = |dir: &Path| list_themes(dir).iter().map(|t| t["id"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
-        let builtin = ["paper", "ink", "sepia", "contrast", "mist", "meadow", "blossom", "night", "forest", "dusk"];
+        let builtin: Vec<&str> = BUILTIN.iter().map(|(id, _)| *id).collect();
         assert_eq!(names(&dir), builtin);
+        assert_eq!(builtin[..4], ["paper", "ink", "sepia", "contrast"]);
 
         save_theme(&dir, &json!({ "id": "zebra", "name": "Zebra" })).unwrap();
         save_theme(&dir, &json!({ "id": "apple", "name": "Apple" })).unwrap();
         std::fs::write(dir.join("themes/broken.json"), "{").unwrap();
         std::fs::write(dir.join("themes/notes.txt"), "not a theme").unwrap();
         let themes = list_themes(&dir);
-        assert_eq!(names(&dir)[10..], ["apple", "broken", "zebra"]);
+        let custom = &themes[builtin.len()..];
+        assert_eq!(names(&dir)[builtin.len()..], ["apple", "broken", "zebra"]);
         assert_eq!(themes[0]["builtin"], true);
-        assert_eq!(themes[10]["builtin"], false);
-        assert_eq!(themes[10]["theme"]["name"], "Apple");
-        assert!(themes[11]["error"].as_str().unwrap().contains("not valid JSON"));
+        assert_eq!(custom[0]["builtin"], false);
+        assert_eq!(custom[0]["theme"]["name"], "Apple");
+        assert!(custom[1]["error"].as_str().unwrap().contains("not valid JSON"));
         assert_eq!(load_theme(&dir, "zebra").unwrap()["name"], "Zebra");
 
         delete_theme(&dir, "apple").unwrap();

@@ -54,7 +54,10 @@ export const nonTextTokens: ReadonlySet<string> = new Set([
 ]);
 
 /** The ids of the themes that ship with Textio. They are read-only. */
-export const builtinThemes: readonly string[] = ['paper', 'ink', 'sepia', 'contrast', 'mist', 'meadow', 'blossom', 'night', 'forest', 'dusk'];
+export const builtinThemes: readonly string[] = [
+  'paper', 'ink', 'sepia', 'contrast', 'mist', 'meadow', 'blossom', 'night', 'forest', 'dusk',
+  'claude-light', 'claude-dark', 'codex-light', 'codex-dark', 'vscode-light', 'vscode-dark',
+];
 
 /** Checks a theme against the schema. Returns what is wrong with it, or null
     when it can be used. */
