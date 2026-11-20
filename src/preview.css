@@ -1,0 +1,243 @@
+/* The rendered view. Colors come from the theme's preview and code tokens. */
+#preview {
+  display: none;
+  height: 100%;
+  overflow: auto;
+  padding: 12vh 24px 30vh;
+  outline: none;
+  color: var(--preview-text);
+  font-family: var(--preview-font);
+  font-size: var(--preview-size);
+  line-height: var(--preview-line-height);
+  overflow-wrap: break-word;
+}
+
+body.viewing #preview {
+  display: block;
+}
+
+body.viewing #editor {
+  display: none;
+}
+
+#preview > div {
+  max-width: var(--preview-width);
+  margin-inline: auto;
+}
+
+#preview :is(p, ul, ol, dl, pre, table, blockquote, figure, hr, details, .math) {
+  margin-block: 0 1.15em;
+}
+
+#preview :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.8em 0.6em;
+  color: var(--preview-heading);
+  font-weight: 650;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+#preview > div > :first-child,
+#preview > div > :first-child > :first-child {
+  margin-top: 0;
+}
+
+#preview h1 {
+  font-size: 2em;
+  letter-spacing: -0.015em;
+}
+
+#preview h2 {
+  font-size: 1.5em;
+  letter-spacing: -0.01em;
+}
+
+#preview h3 {
+  font-size: 1.22em;
+}
+
+#preview :is(h4, h5, h6) {
+  font-size: 1em;
+}
+
+#preview a {
+  color: var(--preview-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  text-decoration-color: color-mix(in srgb, var(--preview-link) 40%, transparent);
+}
+
+#preview a:hover {
+  text-decoration-color: currentColor;
+}
+
+#preview :is(ul, ol) {
+  padding-left: 1.5em;
+}
+
+#preview li {
+  margin-block: 0.3em;
+}
+
+#preview li > :is(ul, ol, p) {
+  margin-block: 0.3em;
+}
+
+#preview li::marker {
+  color: var(--text-muted);
+}
+
+#preview li:is(.task, .task-list-item, [class*='checkbox']) {
+  list-style: none;
+}
+
+#preview li.task > input:first-child,
+#preview li.task > p > input:first-child {
+  margin: 0 0.5em 0 -1.4em;
+  accent-color: var(--accent);
+}
+
+#preview blockquote {
+  margin-inline: 0;
+  padding-left: 1.1em;
+  border-left: 3px solid var(--preview-blockquote-border);
+  color: var(--text-muted);
+}
+
+#preview blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+#preview :is(code, kbd, samp, pre) {
+  font-family: var(--editor-font);
+  font-size: 0.88em;
+}
+
+#preview :not(pre) > code {
+  padding: 0.12em 0.36em;
+  border-radius: 4px;
+  background: var(--preview-code-background);
+  color: var(--preview-inline-code);
+}
+
+#preview pre {
+  overflow-x: auto;
+  padding: 0.95em 1.1em;
+  border-radius: 8px;
+  background: var(--preview-code-background);
+  line-height: 1.55;
+  tab-size: 4;
+}
+
+#preview pre code {
+  font-size: inherit;
+}
+
+#preview pre:is(.plain, .front-matter) {
+  white-space: pre-wrap;
+}
+
+#preview pre.plain {
+  padding: 0;
+  background: none;
+  font-size: 1em;
+  line-height: inherit;
+}
+
+#preview pre.front-matter {
+  color: var(--text-muted);
+}
+
+#preview table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.94em;
+}
+
+#preview :is(th, td) {
+  padding: 0.45em 0.85em;
+  border-bottom: 1px solid var(--preview-table-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+#preview th {
+  border-bottom-width: 2px;
+  color: var(--preview-heading);
+  font-weight: 650;
+}
+
+#preview hr {
+  height: 1px;
+  margin-block: 2.2em;
+  border: 0;
+  background: var(--preview-rule);
+}
+
+#preview :is(img, video, svg) {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+#preview :is(sup, sub) {
+  line-height: 0;
+}
+
+#preview :is(.footnotes, .footdefs, [role='doc-endnotes']) {
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+
+#preview .math {
+  overflow-x: auto;
+  text-align: center;
+}
+
+#preview .render-error {
+  color: var(--text-muted);
+}
+
+#preview ::selection {
+  background: var(--selection);
+}
+
+/* Code colors, the same ones the editor uses. */
+#preview .hljs-comment,
+#preview .hljs-quote {
+  color: var(--code-comment);
+}
+
+#preview :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-name, .hljs-doctag, .hljs-meta .hljs-keyword) {
+  color: var(--code-keyword);
+}
+
+#preview :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-string, .hljs-char) {
+  color: var(--code-string);
+}
+
+#preview :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet) {
+  color: var(--code-number);
+}
+
+#preview :is(.hljs-title, .hljs-function, .hljs-attr, .hljs-attribute, .hljs-section, .hljs-selector-id) {
+  color: var(--code-function);
+}
+
+#preview :is(.hljs-type, .hljs-built_in, .hljs-title.class_, .hljs-selector-class, .hljs-variable.language_) {
+  color: var(--code-type);
+}
+
+#preview :is(.hljs-punctuation, .hljs-operator, .hljs-meta, .hljs-deletion) {
+  color: var(--code-punctuation);
+}
+
+#preview .hljs-emphasis {
+  font-style: italic;
+}
+
+#preview .hljs-strong {
+  font-weight: 700;
+}

@@ -1,0 +1,49 @@
+---
+title: Textio sample
+tags: [markdown, sample]
+---
+
+# Markdown sample
+
+A paragraph with *emphasis*, **strong text**, ~~strikethrough~~, `inline code`,
+a [link](https://commonmark.org), and an autolink: https://example.com.
+
+## Lists
+
+- First item
+- Second item
+  1. Nested one
+  2. Nested two
+
+- [x] A finished task
+- [ ] An open task
+
+## Quote and code
+
+> Simplicity is the ultimate sophistication.
+
+```js
+// Greets one person.
+function greet(name) {
+  return `Hello, ${name}!`;
+}
+```
+
+```
+A block with no language stays plain.
+```
+
+## Table
+
+| Format   | Extension | Rendered by |
+|----------|:---------:|------------:|
+| Markdown | `.md`     | markdown-it |
+| Djot     | `.dj`     | djot        |
+
+A claim that needs a source.[^1]
+
+---
+
+<!-- A comment that the view doesn't show. -->
+
+[^1]: And here is the source.

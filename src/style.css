@@ -45,3 +45,18 @@ body {
   font: inherit;
   cursor: pointer;
 }
+
+#status {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 5px 12px;
+  background: var(--background);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: pre;
+  opacity: 0.75;
+}

@@ -1,0 +1,6 @@
+Plain text sample
+
+Plain text is shown exactly as written. *Stars*, _underscores_, and
+<tags> & ampersands mean nothing here.
+
+    Indented lines keep their indent.

@@ -1,0 +1,36 @@
+#+title: Org-mode sample
+
+* Org-mode sample
+
+A paragraph with /emphasis/, *strong text*, +strikethrough+, =inline code=,
+and a [[https://orgmode.org][link]].
+
+** Lists
+
+- First item
+- Second item
+  1. Nested one
+  2. Nested two
+- [X] A finished task
+- [ ] An open task
+
+** Quote and code
+
+# A comment that the view doesn't show.
+
+#+begin_quote
+Simplicity is the ultimate sophistication.
+#+end_quote
+
+#+begin_src js
+// Greets one person.
+function greet(name) {
+  return `Hello, ${name}!`;
+}
+#+end_src
+
+** Table
+
+| Format   | Extension |
+|----------+-----------|
+| Org-mode | .org      |

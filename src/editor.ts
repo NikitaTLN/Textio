@@ -1,5 +1,5 @@
-import { EditorState, type Extension } from '@codemirror/state';
-import { EditorView, drawSelection, keymap } from '@codemirror/view';
+import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import { EditorView, drawSelection, keymap, type ViewUpdate } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 
 const look = EditorView.theme({
@@ -23,38 +23,55 @@ const look = EditorView.theme({
     { backgroundColor: 'var(--selection)' },
 });
 
-function state(doc: string, wrap: boolean, onChange: () => void): EditorState {
-  const extensions: Extension[] = [
-    history(),
-    drawSelection(),
-    keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-    EditorView.updateListener.of((update) => {
-      if (update.docChanged) onChange();
-    }),
-    look,
-  ];
-  if (wrap) extensions.push(EditorView.lineWrapping);
-  return EditorState.create({ doc, extensions });
-}
-
 export interface Editor {
   view: EditorView;
   /** Replaces the whole document and clears the undo history. */
   setDoc(doc: string, cursor?: number): void;
+  /** Sets the highlighting for the open file's format. An empty array means none. */
+  setLanguage(language: Extension): void;
+  /** Calls `listener` after every change to the document or the selection. */
+  onUpdate(listener: (update: ViewUpdate) => void): void;
 }
 
-export function createEditor(parent: HTMLElement, wrap: boolean, onChange: () => void): Editor {
-  const view = new EditorView({ state: state('', wrap, onChange), parent });
+export function createEditor(parent: HTMLElement, wrap: boolean): Editor {
+  const listeners: ((update: ViewUpdate) => void)[] = [];
+  const languageSlot = new Compartment();
+  let language: Extension = [];
+
+  const state = (doc: string) =>
+    EditorState.create({
+      doc,
+      extensions: [
+        history(),
+        drawSelection(),
+        keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged || update.selectionSet) for (const listener of listeners) listener(update);
+        }),
+        look,
+        wrap ? EditorView.lineWrapping : [],
+        languageSlot.of(language),
+      ],
+    });
+
+  const view = new EditorView({ state: state(''), parent });
   return {
     view,
     setDoc(doc, cursor = 0) {
-      view.setState(state(doc, wrap, onChange));
+      view.setState(state(doc));
       // Clamp here, not before: the document is shorter than `doc` when it had CRLF line ends.
       const anchor = Math.min(cursor, view.state.doc.length);
       view.dispatch({
         selection: { anchor },
         effects: EditorView.scrollIntoView(anchor, { y: 'center' }),
       });
+    },
+    setLanguage(next) {
+      language = next;
+      view.dispatch({ effects: languageSlot.reconfigure(next) });
+    },
+    onUpdate(listener) {
+      listeners.push(listener);
     },
   };
 }
