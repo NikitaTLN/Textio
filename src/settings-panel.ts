@@ -59,6 +59,8 @@ export const sections: { title: string; rows: Row[] }[] = [
       { key: 'indentWithTabs', label: 'Indent with tabs', kind: 'toggle' },
       { key: 'spellCheck', label: 'Check spelling', kind: 'toggle' },
       { key: 'vimKeys', label: 'Vim keys', kind: 'toggle' },
+      { key: 'focusMode', label: 'Focus mode: dim all but the current paragraph', kind: 'toggle' },
+      { key: 'typewriter', label: 'Typewriter scrolling: keep the cursor line centered', kind: 'toggle' },
     ],
   },
   {
@@ -73,6 +75,8 @@ export const sections: { title: string; rows: Row[] }[] = [
     title: 'Files',
     rows: [
       { key: 'defaultFormat', label: 'Format of new documents', kind: 'choice', options: formats.map((f) => [f.id, f.name]) },
+      { key: 'autosave', label: 'Save automatically', kind: 'toggle' },
+      { key: 'autosaveDelay', label: 'Save after a pause of', kind: 'number', min: 0.5, max: 60, step: 0.5, unit: 'seconds' },
     ],
   },
 ];

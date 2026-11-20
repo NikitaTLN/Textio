@@ -15,6 +15,12 @@ vi.mock('./notice', () => ({ notice }));
 
 let files: typeof import('./files');
 let disk: Record<string, string>;
+/** When each file was last written, by this window or by "another program". */
+let times: Record<string, number>;
+const elsewhere = (path: string, text: string) => {
+  disk[path] = text;
+  times[path] = (times[path] ?? 0) + 1;
+};
 let state: EditorState;
 
 /** Stands in for the editor: a real CodeMirror document without a DOM. */
@@ -40,6 +46,7 @@ beforeEach(async () => {
   vi.resetModules();
   vi.clearAllMocks();
   disk = { '/docs/unix.md': 'one\ntwo\n', '/docs/windows.md': 'one\r\ntwo\r\n' };
+  times = {};
   state = EditorState.create({ doc: '' });
   invoke.mockImplementation(async (command: string, args: { path: string; text: string }) => {
     if (command === 'read_file') {
@@ -48,8 +55,9 @@ beforeEach(async () => {
     }
     if (command === 'write_file') {
       if (args.path.startsWith('/readonly/')) throw 'Permission denied';
-      disk[args.path] = args.text;
+      elsewhere(args.path, args.text);
     }
+    if (command === 'file_modified') return args.path in disk ? (times[args.path] ?? 0) : null;
   });
   files = await import('./files');
   files.initFiles(editor, documentChanged);
@@ -207,6 +215,80 @@ test('recent files are newest first, without repeats, and at most ten', async ()
   expect(files.recentFiles()[0]).toBe('/docs/11.md');
   files.clearRecent();
   expect(files.recentFiles()).toEqual([]);
+});
+
+test('a change on disk is offered as a reload, and nothing is reloaded on its own', async () => {
+  await files.openFile('/docs/unix.md', { cursor: 4 });
+  await files.checkDisk();
+  expect(notice).not.toHaveBeenCalled();
+
+  elsewhere('/docs/unix.md', 'one\ntwo\nfrom elsewhere\n');
+  await files.checkDisk();
+  expect(notice).toHaveBeenCalledWith('unix.md changed on disk.', expect.objectContaining({ label: 'Reload' }));
+  expect(state.doc.toString()).toBe('one\ntwo\n');
+
+  // The same change is announced once.
+  await files.checkDisk();
+  expect(notice).toHaveBeenCalledTimes(1);
+
+  notice.mock.lastCall![1].run();
+  await vi.waitFor(() => expect(state.doc.toString()).toBe('one\ntwo\nfrom elsewhere\n'));
+  expect(state.selection.main.head).toBe(4);
+  expect(title()).toBe('unix.md');
+});
+
+test('with unsaved changes, the notice says that reloading drops them', async () => {
+  await files.openFile('/docs/unix.md');
+  type('mine');
+  elsewhere('/docs/unix.md', 'theirs');
+  await files.checkDisk();
+  expect(notice).toHaveBeenCalledWith(expect.stringContaining('drops your unsaved changes'), expect.anything());
+  expect(state.doc.toString()).toBe('one\ntwo\nmine');
+});
+
+test('saving from this window is not a change on disk', async () => {
+  await files.openFile('/docs/unix.md');
+  type('three');
+  await files.saveFile();
+  await files.checkDisk();
+  expect(notice).not.toHaveBeenCalled();
+});
+
+test('a file that was moved or deleted is reported once', async () => {
+  await files.openFile('/docs/unix.md');
+  delete disk['/docs/unix.md'];
+  await files.checkDisk();
+  await files.checkDisk();
+  expect(notice).toHaveBeenCalledTimes(1);
+  expect(notice).toHaveBeenCalledWith(expect.stringContaining('moved or deleted'));
+});
+
+test('autosave writes a changed document that has a file, and nothing else', async () => {
+  type('untitled text');
+  expect(await files.autosave()).toBe(false);
+  expect(dialog.save).not.toHaveBeenCalled();
+
+  dialog.message.mockResolvedValueOnce("Don't Save");
+  await files.openFile('/docs/windows.md');
+  expect(await files.autosave()).toBe(false);
+  type('three');
+  expect(await files.autosave()).toBe(true);
+  expect(disk['/docs/windows.md']).toBe('one\r\ntwo\r\nthree');
+  expect(title()).toBe('windows.md');
+});
+
+test('autosave never writes over a change on disk the user has not seen to', async () => {
+  await files.openFile('/docs/unix.md');
+  type('mine');
+  elsewhere('/docs/unix.md', 'theirs');
+  await files.checkDisk();
+  expect(await files.autosave()).toBe(false);
+  expect(disk['/docs/unix.md']).toBe('theirs');
+  // Saving by hand is the user's decision, and settles it.
+  expect(await files.saveFile()).toBe(true);
+  expect(disk['/docs/unix.md']).toBe('one\ntwo\nmine');
+  type('!');
+  expect(await files.autosave()).toBe(true);
 });
 
 test('a clean document is replaced without asking', async () => {

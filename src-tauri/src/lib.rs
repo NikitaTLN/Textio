@@ -30,6 +30,14 @@ fn read_file(path: String) -> Result<String, String> {
     })
 }
 
+/// When the file was last changed, in milliseconds since 1970, or nothing when
+/// it can't be read. The page compares this to notice changes made elsewhere.
+#[tauri::command(async)]
+fn file_modified(path: String) -> Option<u64> {
+    let changed = std::fs::metadata(path).ok()?.modified().ok()?;
+    Some(changed.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64)
+}
+
 #[tauri::command(async)]
 fn write_file(path: String, text: String) -> Result<(), String> {
     std::fs::write(path, text).map_err(|err| err.to_string())
@@ -273,6 +281,7 @@ pub fn run(started: Instant) {
         .invoke_handler(tauri::generate_handler![
             read_file,
             write_file,
+            file_modified,
             save_session,
             save_settings,
             list_fonts,

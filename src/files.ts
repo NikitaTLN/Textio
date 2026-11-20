@@ -11,6 +11,10 @@ let path: string | null = null;
 let dirty = false;
 /** The file used CRLF line ends when it was read, so it is written back that way. */
 let crlf = false;
+/** When the file was last changed on disk, as far as this window knows. */
+let diskTime: number | null = null;
+/** The file changed on disk and the user hasn't dealt with it yet. */
+let conflict = false;
 /** The files opened or saved last, newest first. */
 let recent: string[] = [];
 
@@ -39,6 +43,45 @@ export const markChanged = () => setDirty(true);
 
 export const currentPath = (): string | null => path;
 
+const modified = (p: string) => invoke<number | null>('file_modified', { path: p }).catch(() => null);
+
+/** Notes the file's state on disk after this window read or wrote it. */
+async function synced(p: string): Promise<void> {
+  const time = await modified(p);
+  if (p !== path) return;
+  diskTime = time;
+  conflict = false;
+}
+
+async function reload(): Promise<void> {
+  const p = path;
+  if (!p) return;
+  try {
+    show(await invoke<string>('read_file', { path: p }), editor.view.state.selection.main.head, p);
+    await synced(p);
+  } catch (err) {
+    notice(`Can't reload ${baseName(p)}: ${err}`);
+  }
+}
+
+/** Looks whether another program changed the open file. If so, a quiet notice
+    offers to reload it; nothing is reloaded on its own. */
+export async function checkDisk(): Promise<void> {
+  const p = path;
+  if (!p) return;
+  const time = await modified(p);
+  if (p !== path || time === diskTime) return;
+  diskTime = time;
+  conflict = true;
+  const name = baseName(p);
+  if (time === null) notice(`${name} was moved or deleted. Save to write it again.`);
+  else notice(`${name} changed on disk.${dirty ? ' Reloading drops your unsaved changes.' : ''}`, { label: 'Reload', run: () => void reload() });
+}
+
+/** Saves on its own: only a document that has a file and unsaved changes, and
+    never over a change on disk the user hasn't seen to. */
+export const autosave = (): Promise<boolean> | false => path !== null && dirty && !conflict && saveFile();
+
 /** Remembers the open file and cursor so the next start can reopen them. */
 export function saveSession(): Promise<void> {
   const cursor = editor.view.state.selection.main.head;
@@ -58,6 +101,8 @@ function remember(p: string | null): void {
 }
 
 function show(text: string, cursor: number, p: string | null): void {
+  diskTime = null;
+  conflict = false;
   crlf = text.includes('\r\n');
   editor.setDoc(text, cursor);
   path = p;
@@ -103,6 +148,7 @@ export async function openFile(p?: string, { cursor = 0, quiet = false, create =
   if (typeof chosen !== 'string') return;
   try {
     show(await invoke<string>('read_file', { path: chosen }), cursor, chosen);
+    await synced(chosen);
   } catch (err) {
     if (create && err === 'not found') show('', 0, chosen);
     else if (!quiet) notice(`Can't open ${baseName(chosen)}: ${err}`);
@@ -130,6 +176,7 @@ export async function saveFile(as = false): Promise<boolean> {
   // Anything typed while the write was running is still unsaved.
   setDirty(editor.view.state.doc !== doc, true);
   void saveSession();
+  await synced(target);
   if (moved) documentChanged(path);
   return true;
 }
