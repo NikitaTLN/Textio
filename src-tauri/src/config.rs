@@ -71,8 +71,9 @@ impl Boot {
     }
 }
 
-/// `restore` is false for a window opened with New Window, which starts empty.
-pub fn boot(dir: &Path, measure: bool, restore: bool) -> Boot {
+/// `restore` says whether the window reopens the last file; `open` is a file
+/// it should open instead.
+pub fn boot(dir: &Path, measure: bool, restore: bool, open: Option<Value>) -> Boot {
     let settings = read_json(&dir.join("settings.json"));
     let light = theme(dir, settings["lightTheme"].as_str().unwrap_or("paper"), PAPER);
     let dark = theme(dir, settings["darkTheme"].as_str().unwrap_or("ink"), INK);
@@ -91,6 +92,7 @@ pub fn boot(dir: &Path, measure: bool, restore: bool) -> Boot {
         "themes": { "light": light, "dark": dark },
         "session": read_json(&dir.join("session.json")),
         "restore": restore,
+        "open": open,
         "measure": measure,
     });
     Boot { script: format!("window.__TEXTIO__ = {data};"), ..boot }
@@ -129,7 +131,7 @@ mod tests {
 
     #[test]
     fn missing_settings_start_with_defaults() {
-        let boot = boot(Path::new("/nonexistent/textio"), false, true);
+        let boot = boot(Path::new("/nonexistent/textio"), false, true, None);
         let data = data(&boot);
         assert!(data["settings"].is_null());
         assert!(data["session"].is_null());
@@ -144,7 +146,7 @@ mod tests {
         let dir = temp("broken");
         std::fs::write(dir.join("settings.json"), "{ not json").unwrap();
         std::fs::write(dir.join("session.json"), "[1, 2").unwrap();
-        let data = data(&boot(&dir, true, true));
+        let data = data(&boot(&dir, true, true, None));
         assert!(data["settings"].is_null());
         assert!(data["session"].is_null());
         assert_eq!(data["themes"]["light"]["id"], "paper");
@@ -155,7 +157,7 @@ mod tests {
     fn wrong_typed_settings_fall_back() {
         let dir = temp("types");
         std::fs::write(dir.join("settings.json"), r#"{"mode": 7, "lightTheme": [], "darkTheme": "../../etc/passwd"}"#).unwrap();
-        let data = data(&boot(&dir, false, true));
+        let data = data(&boot(&dir, false, true, None));
         assert_eq!(data["themes"]["light"]["id"], "paper");
         assert_eq!(data["themes"]["dark"]["id"], "ink");
     }
@@ -164,9 +166,9 @@ mod tests {
     fn a_fixed_mode_ignores_the_os_theme() {
         let dir = temp("dark");
         std::fs::write(dir.join("settings.json"), r#"{"mode": "dark"}"#).unwrap();
-        assert_eq!(boot(&dir, false, true).background(false), Color(0x1d, 0x1f, 0x23, 255));
+        assert_eq!(boot(&dir, false, true, None).background(false), Color(0x1d, 0x1f, 0x23, 255));
         std::fs::write(dir.join("settings.json"), r#"{"mode": "light"}"#).unwrap();
-        assert_eq!(boot(&dir, false, true).background(true), Color(0xfa, 0xf8, 0xf3, 255));
+        assert_eq!(boot(&dir, false, true, None).background(true), Color(0xfa, 0xf8, 0xf3, 255));
     }
 
     #[test]
@@ -175,7 +177,7 @@ mod tests {
         std::fs::write(dir.join("themes/mine.json"), r##"{"id": "mine", "colors": {"background": "#102030"}}"##).unwrap();
         std::fs::write(dir.join("themes/bad.json"), "nope").unwrap();
         std::fs::write(dir.join("settings.json"), r#"{"mode": "light", "lightTheme": "mine", "darkTheme": "bad"}"#).unwrap();
-        let boot = boot(&dir, false, true);
+        let boot = boot(&dir, false, true, None);
         let data = data(&boot);
         assert_eq!(data["themes"]["light"]["id"], "mine");
         assert_eq!(data["themes"]["dark"]["id"], "ink");
@@ -187,12 +189,15 @@ mod tests {
         let dir = temp("session");
         save(&dir, "session.json", &json!({ "lastFile": "/tmp/a.md", "cursor": 12 })).unwrap();
         save(&dir, "settings.json", &json!({ "vimKeys": true })).unwrap();
-        let first = data(&boot(&dir, false, true));
+        let first = data(&boot(&dir, false, true, None));
         assert_eq!(first["session"]["lastFile"], "/tmp/a.md");
         assert_eq!(first["session"]["cursor"], 12);
         assert_eq!(first["settings"]["vimKeys"], true);
         assert_eq!(first["restore"], true);
-        assert_eq!(data(&boot(&dir, false, false))["restore"], false);
+        assert!(first["open"].is_null());
+        let asked = data(&boot(&dir, false, false, Some(json!({ "path": "/tmp/b.md", "view": true }))));
+        assert_eq!(asked["restore"], false);
+        assert_eq!(asked["open"]["path"], "/tmp/b.md");
     }
 
     #[test]

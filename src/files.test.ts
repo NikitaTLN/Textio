@@ -43,7 +43,7 @@ beforeEach(async () => {
   state = EditorState.create({ doc: '' });
   invoke.mockImplementation(async (command: string, args: { path: string; text: string }) => {
     if (command === 'read_file') {
-      if (!(args.path in disk)) throw 'No such file';
+      if (!(args.path in disk)) throw 'not found';
       return disk[args.path];
     }
     if (command === 'write_file') {
@@ -84,7 +84,7 @@ test('saving keeps the line ends the file came with', async () => {
 });
 
 test('opening a file restores the cursor and remembers it for the next start', async () => {
-  await files.openFile('/docs/unix.md', 4);
+  await files.openFile('/docs/unix.md', { cursor: 4 });
   expect(state.selection.main.head).toBe(4);
   expect(invoke).toHaveBeenCalledWith('save_session', {
     session: { lastFile: '/docs/unix.md', cursor: 4, recent: ['/docs/unix.md'] },
@@ -127,6 +127,23 @@ test('a file that cannot be read leaves the current document in place', async ()
   expect(state.doc.toString()).toBe('one\ntwo\n');
   expect(title()).toBe('unix.md');
   expect(notice).toHaveBeenCalledWith(expect.stringContaining('missing.md'));
+});
+
+test('a file that does not exist yet can start as a new document at that path', async () => {
+  expect(files.pristine()).toBe(true);
+  await files.openFile('/docs/later.md', { create: true });
+  expect(title()).toBe('later.md');
+  expect(files.pristine()).toBe(false);
+  expect(notice).not.toHaveBeenCalled();
+  type('first words');
+  expect(await files.saveFile()).toBe(true);
+  expect(dialog.save).not.toHaveBeenCalled();
+  expect(disk['/docs/later.md']).toBe('first words');
+});
+
+test('a window stops being pristine once it has text', () => {
+  type('x');
+  expect(files.pristine()).toBe(false);
 });
 
 test('unsaved changes: Cancel keeps the document', async () => {
