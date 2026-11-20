@@ -14,7 +14,7 @@ measured on macOS so far; Linux and Windows builds are untested.
 |---|---|
 | ![The editor showing a Markdown file with its markup colored, in the dark Ink theme](docs/screenshots/edit.png) | ![The same file rendered, in the light Paper theme](docs/screenshots/view.png) |
 
-![Focus mode and typewriter scrolling in a custom theme: only the paragraph with the cursor is bright, and it sits in the middle of the window](docs/screenshots/focus.png)
+![Focus mode and typewriter scrolling in the Night theme: only the paragraph with the cursor is bright, and it sits in the middle of the window](docs/screenshots/focus.png)
 
 ## Two modes
 
