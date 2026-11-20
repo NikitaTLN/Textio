@@ -8,7 +8,8 @@ command palette, settings, themes, and fonts when you need them.
 
 **Status:** in progress. You can write and read: the editor with syntax
 highlighting, the rendered view, six formats, the command palette, settings,
-themes, and Vim keys work. The font picker comes next.
+themes, the font picker, and Vim keys work. HTML export, autosave, and
+focus mode come next.
 [`PROMPT.md`](PROMPT.md) is the product brief. Agent instructions are in
 [`AGENTS.md`](AGENTS.md).
 
@@ -47,6 +48,15 @@ They are stored in `settings.json` in the app's config folder
 (`~/Library/Application Support/com.nikitatln.textio/` on macOS). A broken file
 or a bad value never stops Textio from starting: that setting falls back to its
 default.
+
+## Fonts
+
+Textio bundles no fonts and starts with the system's own. In Settings → Fonts,
+the editor, the view, and the interface each have a font picker: a searchable
+list of the fonts installed on your computer, each shown in its own typeface,
+with a filter for monospace fonts. You can also type the name of a font that
+isn't in the list. If it isn't installed, Textio says so and uses the system
+font.
 
 ## Themes
 

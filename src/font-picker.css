@@ -1,0 +1,97 @@
+.font-picker {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: start center;
+  padding: 14vh 16px 16px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.font-picker .sheet {
+  width: min(460px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 22%);
+}
+
+.font-picker header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 0 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.font-picker input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.font-picker input::placeholder {
+  color: var(--text-muted);
+}
+
+.font-picker label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.font-picker input[type='checkbox'] {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.font-picker .rows {
+  position: relative;
+  height: min(320px, 50vh);
+  overflow-y: auto;
+}
+
+.font-picker .rows > div {
+  position: relative;
+}
+
+.font-picker [role='option'] {
+  position: absolute;
+  right: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 32px;
+  padding: 0 10px;
+  overflow: hidden;
+  border-radius: 6px;
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.font-picker [aria-selected='true'] {
+  background: var(--selection);
+}
+
+.font-picker .current {
+  color: var(--accent);
+}
+
+.font-picker small {
+  color: var(--text-muted);
+  font-family: var(--ui-font);
+  font-size: 12px;
+}

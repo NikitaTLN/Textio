@@ -1,5 +1,6 @@
 mod cli;
 mod config;
+mod fonts;
 
 use serde_json::Value;
 use std::collections::VecDeque;
@@ -48,6 +49,12 @@ fn save_settings(window: WebviewWindow, settings: Value) -> Result<(), String> {
         let _ = app.emit_to(label, "settings-saved", &settings);
     }
     config::save(&config::dir(app), "settings.json", &settings).map_err(|err| err.to_string())
+}
+
+/// The installed fonts. Async, so the scan runs off the main thread.
+#[tauri::command(async)]
+fn list_fonts() -> &'static [Value] {
+    fonts::list()
 }
 
 #[tauri::command(async)]
@@ -268,6 +275,7 @@ pub fn run(started: Instant) {
             write_file,
             save_session,
             save_settings,
+            list_fonts,
             list_themes,
             load_theme,
             save_theme,

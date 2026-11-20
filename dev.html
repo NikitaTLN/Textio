@@ -30,6 +30,12 @@
         async invoke(cmd, args) {
           window.calls.push([cmd, args]);
           if (cmd === 'read_file') return (await fetch(args.path)).text();
+          if (cmd === 'list_fonts') {
+            const real = [['Courier New', true], ['Georgia', false], ['Helvetica Neue', false], ['Menlo', true], ['Times New Roman', false]];
+            const made = Array.from({ length: 1000 }, (_, i) => [`Sample Family ${String(i).padStart(4, '0')}`, i % 7 === 0]);
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            return [...real, ...made].map(([family, monospace]) => ({ family, monospace }));
+          }
           // Themes: the four built-in ones plus whatever this page saved.
           const builtin = ['paper', 'ink', 'sepia', 'contrast'];
           const theme = async (id) => window.custom[id] ?? (await fetch(`/src/themes/${id}.json`)).json();
