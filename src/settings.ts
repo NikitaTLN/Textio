@@ -8,6 +8,8 @@ export interface Settings {
   lightTheme: string;
   darkTheme: string;
   statusLine: boolean;
+  /** Show the button in the corner that switches between edit and view. */
+  modeButton: boolean;
   /** Scales the editor and view text. 1 is the size set below. */
   zoom: number;
 
@@ -58,6 +60,7 @@ export const defaults: Settings = {
   lightTheme: 'paper',
   darkTheme: 'ink',
   statusLine: false,
+  modeButton: true,
   zoom: 1,
   editorFont: '',
   editorFontSize: 16,
@@ -100,6 +103,7 @@ export const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
   lightTheme: isString,
   darkTheme: isString,
   statusLine: isBoolean,
+  modeButton: isBoolean,
   zoom: inRange(0.5, 3),
   editorFont: isString,
   editorFontSize: inRange(8, 72),
@@ -175,16 +179,26 @@ export function loadSettings(raw: unknown, warn: (msg: string) => void = console
 const font = (name: string, fallback: string) =>
   name ? `"${name.replace(/["\\]/g, '')}", ${fallback}` : fallback;
 
+/** The fonts used when none is chosen. Nothing is bundled: each list names
+    fonts that ship with macOS, Windows, and common Linux systems, best first. */
+export const systemFonts = {
+  // Wide, open letters that stay readable in long stretches of raw text.
+  editor: 'Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", ui-monospace, monospace',
+  // A warm book face for reading.
+  view: 'Charter, "Bitstream Charter", "Sitka Text", Cambria, "Iowan Old Style", "Noto Serif", ui-serif, Georgia, serif',
+  ui: 'system-ui, sans-serif',
+};
+
 export function applySettings(s: Settings, root: HTMLElement = document.documentElement): void {
   const set = (name: string, value: string) => root.style.setProperty(name, value);
-  set('--ui-font', font(s.uiFont, 'system-ui, sans-serif'));
-  set('--editor-font', font(s.editorFont, 'ui-monospace, monospace'));
+  set('--ui-font', font(s.uiFont, systemFonts.ui));
+  set('--editor-font', font(s.editorFont, systemFonts.editor));
   set('--editor-size', `${s.editorFontSize * s.zoom}px`);
   set('--editor-line-height', String(s.editorLineHeight));
   set('--editor-letter-spacing', `${s.editorLetterSpacing}px`);
   set('--editor-ligatures', s.ligatures ? 'normal' : 'none');
   set('--column-width', `${s.columnWidth}ch`);
-  set('--preview-font', font(s.previewFont, 'ui-serif, Georgia, serif'));
+  set('--preview-font', font(s.previewFont, systemFonts.view));
   set('--preview-size', `${s.previewFontSize * s.zoom}px`);
   set('--preview-line-height', String(s.previewLineHeight));
   set('--preview-letter-spacing', `${s.previewLetterSpacing}px`);

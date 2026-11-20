@@ -102,6 +102,17 @@ test('changing a setting applies it, saves it, and tells listeners; a bad value 
   vi.unstubAllGlobals();
 });
 
+test('with no font chosen, the editor and the view get pleasant system fonts, and a chosen font goes first', () => {
+  const style = page();
+  initSettings(null, vi.fn());
+  expect(style.setProperty).toHaveBeenCalledWith('--editor-font', expect.stringMatching(/^Menlo, .*monospace$/));
+  expect(style.setProperty).toHaveBeenCalledWith('--preview-font', expect.stringMatching(/^Charter, .*serif$/));
+  initSettings({ version: 1, editorFont: 'Fira Code', previewFont: 'My "Own" Font' }, vi.fn());
+  expect(style.setProperty).toHaveBeenCalledWith('--editor-font', expect.stringMatching(/^"Fira Code", Menlo, /));
+  expect(style.setProperty).toHaveBeenCalledWith('--preview-font', expect.stringMatching(/^"My Own Font", Charter, /));
+  vi.unstubAllGlobals();
+});
+
 test('resetting a section only touches its own settings', () => {
   page();
   const save = vi.fn();

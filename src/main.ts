@@ -20,7 +20,7 @@ import {
   saveSession,
 } from './files';
 import { formatFor, formats, type Format } from './formats/registry';
-import { shortcut } from './keys';
+import { keyLabel, shortcut } from './keys';
 import { adoptSettings, initSettings, onSettingChange, setSetting, settings } from './settings';
 import { notice } from './notice';
 import { applyTheme, pickTheme, validateTheme, type Theme } from './theme';
@@ -91,6 +91,20 @@ async function openRequest(request: OpenRequest): Promise<void> {
 async function openPending(): Promise<void> {
   for (let request; (request = await invoke<OpenRequest | null>('take_open_request')); ) await openRequest(request);
 }
+
+// The one button on screen: an eye to read the document, code brackets to go
+// back to its text. Which icon shows follows the mode, in style.css.
+const modeButton = document.createElement('button');
+modeButton.id = 'mode';
+modeButton.type = 'button';
+modeButton.title = `Switch between edit and view (${keyLabel('Mod-e')})`;
+modeButton.setAttribute('aria-label', 'Switch between edit and view');
+modeButton.innerHTML =
+  '<svg class="to-view" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>' +
+  '<svg class="to-edit" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>';
+modeButton.hidden = !settings().modeButton;
+modeButton.onclick = () => void toggleView();
+document.body.append(modeButton);
 
 async function showStatus(): Promise<void> {
   (status ??= await import('./status')).setStatus(source, settings().statusLine);
@@ -232,6 +246,7 @@ onSettingChange((key) => {
   else if (key === 'focusMode' || key === 'typewriter') void applyWriting();
   else if (key === 'autosave' && settings().autosave) void autosave();
   else if (key === 'statusLine') void showStatus();
+  else if (key === 'modeButton') modeButton.hidden = !settings().modeButton;
   else if (key === 'math' || key === 'showFrontMatter') void preview?.refreshView(true);
   else if (key === 'defaultFormat' && currentPath() === null) void setFormat(formatOf(null));
   else if (editorKeys.has(key)) editor.setOptions(editorOptions());

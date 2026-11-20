@@ -31,6 +31,7 @@ export const sections: { title: string; rows: Row[] }[] = [
       { key: 'darkTheme', label: 'Dark theme', kind: 'theme' },
       { key: 'zoom', label: 'Zoom', kind: 'number', min: 0.5, max: 3, step: 0.1 },
       { key: 'statusLine', label: 'Status line', kind: 'toggle' },
+      { key: 'modeButton', label: 'Edit and view button in the corner', kind: 'toggle' },
     ],
   },
   {

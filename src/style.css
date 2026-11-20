@@ -46,6 +46,55 @@ body {
   cursor: pointer;
 }
 
+#mode {
+  position: fixed;
+  top: 10px;
+  right: 20px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-muted);
+  opacity: 0.7;
+  cursor: pointer;
+  transition:
+    opacity 0.12s,
+    background 0.12s;
+}
+
+#mode[hidden] {
+  display: none;
+}
+
+#mode:hover,
+#mode:focus-visible {
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  opacity: 1;
+}
+
+#mode svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The eye leads to the view, the brackets back to the text. */
+body.viewing #mode .to-view,
+body:not(.viewing) #mode .to-edit {
+  display: none;
+}
+
 #status {
   position: fixed;
   right: 0;
