@@ -54,8 +54,10 @@ Where the build differs from the brief, on the owner's instruction:
   between edit and view: an eye in the editor, code brackets in the view. It
   is the only visible control, the owner asked for it, and the `modeButton`
   setting hides it. Don't add others without an explicit ask.
-- **Ten built-in themes**, not four: Paper, Ink, Sepia, and Contrast, plus
-  Mist, Meadow, Blossom, Night, Forest, and Dusk.
+- **Sixteen built-in themes**, not four: Paper, Ink, Sepia, and Contrast; Mist,
+  Meadow, Blossom, Night, Forest, and Dusk; and, in light and dark, Claude,
+  Codex, and VS Code, which follow the look of those apps at the owner's
+  request.
 - **Default fonts are named system fonts**, still not bundled: Menlo in the
   editor and Charter in the view on macOS, with equivalents for Windows and
   Linux after them (`systemFonts` in `src/settings.ts`).
