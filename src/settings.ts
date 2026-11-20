@@ -1,0 +1,73 @@
+export interface Settings {
+  version: 1;
+  mode: 'light' | 'dark' | 'system';
+  lightTheme: string;
+  darkTheme: string;
+  /** Empty means the system font. */
+  editorFont: string;
+  uiFont: string;
+  editorFontSize: number;
+  editorLineHeight: number;
+  /** Width of the text column, in characters. */
+  columnWidth: number;
+  wordWrap: boolean;
+}
+
+export const defaults: Settings = {
+  version: 1,
+  mode: 'system',
+  lightTheme: 'paper',
+  darkTheme: 'ink',
+  editorFont: '',
+  uiFont: '',
+  editorFontSize: 16,
+  editorLineHeight: 1.7,
+  columnWidth: 72,
+  wordWrap: true,
+};
+
+const isString = (v: unknown) => typeof v === 'string';
+const inRange = (min: number, max: number) => (v: unknown) =>
+  typeof v === 'number' && v >= min && v <= max;
+
+const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
+  version: (v) => v === 1,
+  mode: (v) => v === 'light' || v === 'dark' || v === 'system',
+  lightTheme: isString,
+  darkTheme: isString,
+  editorFont: isString,
+  uiFont: isString,
+  editorFontSize: inRange(8, 72),
+  editorLineHeight: inRange(1, 3),
+  columnWidth: inRange(20, 400),
+  wordWrap: (v) => typeof v === 'boolean',
+};
+
+/** Turns whatever was in settings.json into usable settings. A bad or unknown
+    key falls back to its default with a warning; it never throws. */
+export function loadSettings(raw: unknown, warn: (msg: string) => void = console.warn): Settings {
+  const out: Record<string, unknown> = { ...defaults };
+  if (raw === null || raw === undefined) return out as unknown as Settings;
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    warn('settings: not an object, using defaults');
+    return out as unknown as Settings;
+  }
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === 'version') continue;
+    if (!(key in valid)) warn(`settings: unknown key "${key}" ignored`);
+    else if (valid[key as keyof Settings](value)) out[key] = value;
+    else warn(`settings: bad value for "${key}", using the default`);
+  }
+  return out as unknown as Settings;
+}
+
+const font = (name: string, fallback: string) =>
+  name ? `"${name.replace(/["\\]/g, '')}", ${fallback}` : fallback;
+
+export function applySettings(s: Settings, root: HTMLElement = document.documentElement): void {
+  root.style.setProperty('--ui-font', font(s.uiFont, 'system-ui, sans-serif'));
+  root.style.setProperty('--editor-font', font(s.editorFont, 'ui-monospace, monospace'));
+  root.style.setProperty('--editor-size', `${s.editorFontSize}px`);
+  root.style.setProperty('--editor-line-height', String(s.editorLineHeight));
+  root.style.setProperty('--column-width', `${s.columnWidth}ch`);
+}

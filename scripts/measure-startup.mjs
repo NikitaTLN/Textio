@@ -1,0 +1,49 @@
+// Starts the release binary with --measure-startup several times and reports
+// the median start time against the 300 ms budget.
+//   in-process: from the first line of main() to the editor taking input
+//   launch:     from just before the process is spawned to the same moment
+// The first run is a cold start and is reported but not counted.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const BUDGET = 300;
+const RUNS = Number(process.argv[2] ?? 10);
+const exe = process.platform === 'win32' ? 'textio.exe' : 'textio';
+const binary = resolve(import.meta.dirname, '../src-tauri/target/release', exe);
+if (!existsSync(binary)) {
+  console.error(`No release binary at ${binary}. Run "pnpm tauri build --no-bundle" first.`);
+  process.exit(1);
+}
+
+// A clean config folder, so every run starts the same way and the user's own
+// settings and last file are left alone.
+const config = mkdtempSync(join(tmpdir(), 'textio-measure-'));
+const env = { ...process.env, TEXTIO_CONFIG_DIR: config };
+
+function run() {
+  const spawned = Date.now();
+  const out = spawnSync(binary, ['--measure-startup'], { env, encoding: 'utf8', timeout: 20000 });
+  const match = out.stdout?.match(/startup_ms=(\d+) ready_epoch_ms=(\d+)/);
+  if (!match) throw new Error(`no measurement in the output: ${out.stdout}${out.stderr}`);
+  return { inProcess: Number(match[1]), launch: Number(match[2]) - spawned };
+}
+
+const median = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+
+try {
+  const cold = run();
+  console.log(`cold start: in-process ${cold.inProcess} ms, launch ${cold.launch} ms (not counted)`);
+  const runs = Array.from({ length: RUNS }, run);
+  runs.forEach((r, i) => console.log(`run ${String(i + 1).padStart(2)}: in-process ${r.inProcess} ms, launch ${r.launch} ms`));
+  const launch = median(runs.map((r) => r.launch));
+  console.log(`median of ${RUNS}: in-process ${median(runs.map((r) => r.inProcess))} ms, launch ${launch} ms (budget ${BUDGET} ms)`);
+  process.exitCode = launch <= BUDGET ? 0 : 1;
+} finally {
+  rmSync(config, { recursive: true, force: true });
+}
