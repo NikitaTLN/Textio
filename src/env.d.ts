@@ -19,6 +19,8 @@ declare global {
       restore: boolean;
       /** A file this window was asked to open, from the command line or another window. */
       open: OpenRequest | null;
+      /** Things that went wrong while starting, for a quiet notice. */
+      notices: string[];
       measure: boolean;
     };
   }

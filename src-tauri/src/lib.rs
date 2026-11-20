@@ -50,6 +50,33 @@ fn save_settings(window: WebviewWindow, settings: Value) -> Result<(), String> {
     config::save(&config::dir(app), "settings.json", &settings).map_err(|err| err.to_string())
 }
 
+#[tauri::command(async)]
+fn list_themes(app: AppHandle) -> Vec<Value> {
+    config::list_themes(&config::dir(&app))
+}
+
+#[tauri::command(async)]
+fn load_theme(app: AppHandle, id: String) -> Result<Value, String> {
+    config::load_theme(&config::dir(&app), &id)
+}
+
+/// Saves a custom theme and tells the other windows, which may be using it.
+#[tauri::command(async)]
+fn save_theme(window: WebviewWindow, theme: Value) -> Result<(), String> {
+    use tauri::{Emitter, Manager};
+    let app = window.app_handle();
+    config::save_theme(&config::dir(app), &theme)?;
+    for label in app.webview_windows().keys().filter(|label| *label != window.label()) {
+        let _ = app.emit_to(label, "theme-saved", &theme["id"]);
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+fn delete_theme(app: AppHandle, id: String) -> Result<(), String> {
+    config::delete_theme(&config::dir(&app), &id)
+}
+
 /// Opens another window: empty, or on the file in `request`.
 #[tauri::command(async)]
 fn new_window(app: AppHandle, request: Option<Value>) -> Result<(), String> {
@@ -241,6 +268,10 @@ pub fn run(started: Instant) {
             write_file,
             save_session,
             save_settings,
+            list_themes,
+            load_theme,
+            save_theme,
+            delete_theme,
             new_window,
             take_open_request,
             set_background,
