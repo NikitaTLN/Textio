@@ -28,9 +28,9 @@ The brief is built in seven phases, one branch and PR each:
 | 1 | Scaffold: Tauri, CodeMirror, open and save, settings and theme injected at start, start-time measurement | done |
 | 2 | Edit and view modes, formats, syntax highlighting, status line | done |
 | 3 | Command palette, recent files, all shortcuts, saved settings, Vim keys | done |
-| 4 | Settings migrations and the settings panel (`Ctrl+,`) | done, except the settings whose features come later (themes, font picker, autosave, focus mode, typewriter scrolling) |
+| 4 | Settings migrations and the settings panel (`Ctrl+,`) | done, except the settings whose features come in phase 7 (autosave, focus mode, typewriter scrolling) |
 | 5 | Theme system, built-in themes, theme editor | done |
-| 6 | Font listing, font picker, font settings | not started |
+| 6 | Font listing, font picker, font settings | done |
 | 7 | HTML export, autosave, file watching, focus mode, typewriter scrolling | not started |
 
 Where the build differs from the brief, on the owner's instruction:
