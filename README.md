@@ -20,8 +20,12 @@ measured on macOS so far; Linux and Windows builds are untested.
 
 - **Edit:** the raw text, exactly as it is in the file. Nothing is rendered;
   the markup and the code blocks are only colored.
-- **View:** the rendered document, for reading. `Ctrl+E` switches, `Esc` goes
-  back to the editor.
+- **View:** the rendered document, for reading.
+
+The small button in the top right corner switches between them: an eye opens
+the view, code brackets go back to the text. So does `Ctrl+E`, and `Esc` leaves
+the view. The button is the only control on screen; Settings → Appearance can
+hide it.
 
 | Format | Extensions |
 |---|---|
@@ -54,7 +58,10 @@ default.
 
 ## Fonts
 
-Textio bundles no fonts and starts with the system's own. In Settings → Fonts,
+Textio bundles no fonts. Until you choose one, the editor uses a wide, open
+monospace font (Menlo on macOS, Cascadia Mono or Consolas on Windows, DejaVu
+Sans Mono on Linux) and the view uses a book face (Charter on macOS, Sitka or
+Cambria on Windows, Bitstream Charter or Noto Serif on Linux). In Settings → Fonts,
 the editor, the view, and the interface each have a font picker: a searchable
 list of the fonts installed on your computer, each shown in its own typeface,
 with a filter for monospace fonts. You can also type the name of a font that
@@ -63,9 +70,16 @@ font.
 
 ## Themes
 
-Four themes are built in: **Paper** (light), **Ink** (dark), **Sepia**, and
-**Contrast** (high contrast, at least 7:1 for all text). Pick one for light
-mode and one for dark mode in Settings → Appearance.
+Ten themes are built in. Pick one for light mode and one for dark mode in
+Settings → Appearance.
+
+| Light | Dark |
+|---|---|
+| **Paper**: warm white, the default | **Ink**: charcoal, the default |
+| **Sepia**: aged paper | **Contrast**: black and white, at least 7:1 for all text |
+| **Mist**: cool blue-grey | **Night**: deep navy |
+| **Meadow**: soft green | **Forest**: dark green |
+| **Blossom**: pale rose | **Dusk**: purple with amber |
 
 **Edit themes…** there, or **Themes** in the command palette, opens the theme
 editor:
