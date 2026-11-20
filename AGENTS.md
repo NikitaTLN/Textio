@@ -17,14 +17,28 @@ The goals, in order. When a feature conflicts with one, the goal wins:
 
 ## Status
 
-Not started. [`PROMPT.md`](PROMPT.md) is the full product brief and the spec for
+In progress. [`PROMPT.md`](PROMPT.md) is the full product brief and the spec for
 the first build. Read it before any work. When the code and the brief disagree,
 ask before changing either.
+
+The brief is built in seven phases, one branch and PR each:
+
+| Phase | What | State |
+|---|---|---|
+| 1 | Scaffold: Tauri, CodeMirror, open and save, settings and theme injected at start, start-time measurement | done |
+| 2 | Preview, formats, syntax highlighting, status line | not started |
+| 3 | Command palette, recent files, all shortcuts | not started |
+| 4 | Settings storage, migrations, settings panel | not started |
+| 5 | Theme system, built-in themes, theme editor | not started |
+| 6 | Font listing, font picker, font settings | not started |
+| 7 | HTML export, autosave, file watching, focus mode, typewriter scrolling | not started |
 
 ## Hard rules
 
 - **Performance budgets** (release build, warm start):
-  - Launch to typing: under 300 ms.
+  - Launch to typing: under 300 ms on Linux and Windows, under 500 ms on macOS.
+    On macOS the system webview alone needs about 390 ms before even a blank
+    page responds, so 300 ms is out of reach there.
   - JavaScript loaded at start: under 150 KB gzipped.
   - Release binary: under 10 MB.
   - No white flash or theme flash.
@@ -48,9 +62,11 @@ ask before changing either.
 
 Tauri 2 (Rust) running a TypeScript (strict) and Vite frontend, built with pnpm.
 The editor is CodeMirror 6, using only the packages the app needs. It must run
-on Linux (Arch, Wayland and X11) and Windows.
+on macOS, Linux (Arch, Wayland and X11), and Windows. For now it is built and
+measured on macOS only, so keep the code portable: no macOS-only APIs without a
+fallback.
 
-Planned layout:
+Layout (`src/formats/` and `samples/` come with phase 2):
 
 | Path | Holds |
 |---|---|
@@ -58,11 +74,18 @@ Planned layout:
 | `src/formats/` | One renderer per format, plus `registry.ts` |
 | `src/themes/` | The built-in themes as JSON files |
 | `src-tauri/` | Rust: start-up, settings and theme loading, the font list, file watching |
+| `scripts/` | The bundle-size and start-time checks |
 | `samples/` | One sample document per format |
 
-## Commands
+How start-up works: Rust reads `settings.json`, both active themes, and
+`session.json` from the app config folder, and hands them to the page as
+`window.__TEXTIO__` in an initialization script. The window gets the active
+theme's background color and is shown as soon as it exists, so the page paints
+into a window that already has the right color. Keeping the window hidden until
+the page is ready makes the start tens of milliseconds slower on macOS; don't
+bring that back. Set `TEXTIO_CONFIG_DIR` to run against another config folder.
 
-These work once the app is scaffolded:
+## Commands
 
 | Task | Command |
 |---|---|
@@ -70,8 +93,11 @@ These work once the app is scaffolded:
 | Dev | `pnpm tauri dev` |
 | Frontend tests | `pnpm test` |
 | Rust tests | `cargo test --manifest-path src-tauri/Cargo.toml` |
-| Release build | `pnpm tauri build` |
-| Start time | run the release binary with `--measure-startup`, 10 times; report the median |
+| Type check and frontend build | `pnpm build` |
+| Start-up JS size | `pnpm build && pnpm size` (fails over 150 KB gzipped) |
+| Release binary only | `pnpm tauri build --no-bundle` |
+| Release build with installers | `pnpm tauri build` |
+| Start time | `pnpm measure` (runs the release binary with `--measure-startup` 10 times; reports the median, fails over 300 ms) |
 
 Keep this table up to date when commands change.
 
