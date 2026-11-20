@@ -8,7 +8,7 @@ command palette, settings, themes, and fonts when you need them.
 
 **Status:** in progress. You can write and read: the editor with syntax
 highlighting, the rendered view, six formats, the command palette, settings,
-and Vim keys work. The theme editor and font picker come next.
+themes, and Vim keys work. The font picker comes next.
 [`PROMPT.md`](PROMPT.md) is the product brief. Agent instructions are in
 [`AGENTS.md`](AGENTS.md).
 
@@ -36,7 +36,7 @@ takes effect at once, in every open window, and each section has its own
 
 | Section | What you can set |
 |---|---|
-| Appearance | light, dark, or follow the system; zoom; the status line |
+| Appearance | light, dark, or follow the system; which theme each of the two uses; zoom; the status line |
 | Fonts | font, size, line height, and letter spacing for the editor and the view; ligatures; the interface font |
 | Writing | line wrapping, column width, line numbers, current-line highlight, tab width, tabs or spaces, spell check, Vim keys |
 | View | maximum width, math, front matter |
@@ -47,6 +47,27 @@ They are stored in `settings.json` in the app's config folder
 (`~/Library/Application Support/com.nikitatln.textio/` on macOS). A broken file
 or a bad value never stops Textio from starting: that setting falls back to its
 default.
+
+## Themes
+
+Four themes are built in: **Paper** (light), **Ink** (dark), **Sepia**, and
+**Contrast** (high contrast, at least 7:1 for all text). Pick one for light
+mode and one for dark mode in Settings → Appearance.
+
+**Edit themes…** there, or **Themes** in the command palette, opens the theme
+editor:
+
+- Duplicate any theme to start your own. Built-in themes are read-only.
+- Every color has a picker and a hex field. A sample document next to them
+  shows the editor and the view in the theme as you change it.
+- Each text color shows its contrast with the background, and is marked when
+  it is below 4.5:1.
+- Changes save themselves. **Revert** goes back to the theme as it was when
+  you selected it.
+- Import and export themes as `.json` files to share them.
+
+Your themes are files in `themes/` in the app's config folder. A theme file
+that is broken or incomplete is not applied; Textio says what is wrong with it.
 
 ## From the terminal
 

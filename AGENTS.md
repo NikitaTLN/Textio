@@ -29,7 +29,7 @@ The brief is built in seven phases, one branch and PR each:
 | 2 | Edit and view modes, formats, syntax highlighting, status line | done |
 | 3 | Command palette, recent files, all shortcuts, saved settings, Vim keys | done |
 | 4 | Settings migrations and the settings panel (`Ctrl+,`) | done, except the settings whose features come later (themes, font picker, autosave, focus mode, typewriter scrolling) |
-| 5 | Theme system, built-in themes, theme editor | not started |
+| 5 | Theme system, built-in themes, theme editor | done |
 | 6 | Font listing, font picker, font settings | not started |
 | 7 | HTML export, autosave, file watching, focus mode, typewriter scrolling | not started |
 
@@ -42,6 +42,10 @@ Where the build differs from the brief, on the owner's instruction:
 - **A command line:** `textio [--view] [file]` (`src-tauri/src/cli.rs`). On
   macOS a run from a terminal hands the file to the running app with `open`
   and a `textio://` link, and exits; the app receives it as an "opened" event.
+- **Theme edits save themselves.** The theme editor has no Save button, like
+  the rest of the app: a change shows at once and is written to the theme's
+  file after a short pause. Revert goes back to the theme as it was when it
+  was selected.
 - **Vim keys** are a setting (`vimKeys`, off by default), toggled from the
   command palette. `:w`, `:q`, and `:wq` work.
 
@@ -125,8 +129,11 @@ Keep this table up to date when commands change.
   every format in the registry; add an attack string for the new one. Editor
   highlighting is one more file in `src/modes/`, most easily with `markup()`
   from `src/modes/stream.ts`.
-- **New theme token:** add it to the schema, every built-in theme, the theme
-  editor's sample document, and the contrast test if it is a text color.
+- **New theme token:** add it to `tokens` in `src/theme.ts` (and to
+  `nonTextTokens` if it doesn't color text), to all four themes in
+  `src/themes/`, and to the theme editor in `src/theme-editor.ts`: a label in
+  `groups` and a place in `sample()`. Tests fail for a theme without it, a
+  sample that doesn't show it, or text below 4.5:1 on the background.
 - **New setting:** in `src/settings.ts`, a field, a default, and a validator;
   in `src/settings-panel.ts`, a row in a section (a test fails without one).
   If a key is renamed or changes meaning, bump `VERSION` and add a step to
