@@ -45,7 +45,9 @@ Where the build differs from the brief, on the owner's instruction:
 ## Hard rules
 
 - **Performance budgets** (release build, warm start):
-  - Launch to typing: under 300 ms.
+  - Launch to typing: under 300 ms on Linux and Windows, under 500 ms on macOS.
+    On macOS the system webview alone needs about 390 ms before even a blank
+    page responds, so 300 ms is out of reach there.
   - JavaScript loaded at start: under 150 KB gzipped.
   - Release binary: under 10 MB.
   - No white flash or theme flash.
