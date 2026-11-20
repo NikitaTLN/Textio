@@ -2,11 +2,12 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Action } from './actions';
-import { createEditor } from './editor';
+import { createEditor, type EditorOptions } from './editor';
 import {
   baseName,
   clearRecent,
   confirmDiscard,
+  currentPath,
   initFiles,
   markChanged,
   newFile,
@@ -18,7 +19,7 @@ import {
 } from './files';
 import { formatFor, formats, type Format } from './formats/registry';
 import { shortcut } from './keys';
-import { initSettings, onSettingChange, setSetting, settings } from './settings';
+import { adoptSettings, initSettings, onSettingChange, setSetting, settings } from './settings';
 import { applyTheme, pickTheme } from './theme';
 
 const boot = window.__TEXTIO__;
@@ -28,12 +29,14 @@ const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const theme = () => pickTheme(settings().mode, boot.themes, systemDark.matches);
 applyTheme(theme());
 
-const editor = createEditor(document.getElementById('editor')!, settings().wordWrap);
+const editorOptions = (): EditorOptions => settings();
+const editor = createEditor(document.getElementById('editor')!, editorOptions());
 editor.onUpdate((update) => {
   if (update.docChanged) markChanged();
 });
 
-let format = formatFor(null);
+const formatOf = (path: string | null) => formatFor(path, settings().defaultFormat);
+let format = formatOf(null);
 const source = {
   editor,
   format: () => format,
@@ -103,6 +106,7 @@ const fixed: Action[] = [
   { title: 'Find', keys: ['Mod-f'], run: () => find(false) },
   { title: 'Replace', keys: ['Mod-Alt-f', 'Mod-h'], run: () => find(true) },
   { title: 'Command Palette', keys: ['Mod-k'], run: palette },
+  { title: 'Settings', keys: ['Mod-,'], run: openSettings },
   { title: 'Toggle Status Line', keys: ['Mod-/'], run: () => setSetting('statusLine', !settings().statusLine) },
   { title: 'Toggle Vim Keys', run: () => setSetting('vimKeys', !settings().vimKeys) },
   { title: 'Zoom In', keys: ['Mod-=', 'Mod-Shift-+'], run: () => zoom(0.1) },
@@ -121,6 +125,10 @@ async function palette(): Promise<void> {
   (await import('./palette')).togglePalette(actions());
 }
 
+async function openSettings(): Promise<void> {
+  (await import('./settings-panel')).toggleSettings({ actions, recentCount: () => recentFiles().length, clearRecent });
+}
+
 // Capture, so these win over the editor's own bindings for the same keys.
 window.addEventListener(
   'keydown',
@@ -135,15 +143,24 @@ window.addEventListener(
   true,
 );
 
-onSettingChange((key) => {
-  if (key === 'vimKeys') void applyVim();
-  if (key === 'statusLine') void showStatus();
-});
-
-systemDark.addEventListener('change', () => {
+function applyMode(): void {
   applyTheme(theme());
   void invoke('set_background', { color: theme().colors.background });
+}
+
+const editorKeys: ReadonlySet<string> = new Set(['wordWrap', 'lineNumbers', 'highlightLine', 'tabSize', 'indentWithTabs', 'spellCheck']);
+
+// Every change takes effect right away, wherever it was made.
+onSettingChange((key) => {
+  if (key === 'mode') applyMode();
+  else if (key === 'vimKeys') void applyVim();
+  else if (key === 'statusLine') void showStatus();
+  else if (key === 'math' || key === 'showFrontMatter') void preview?.refreshView(true);
+  else if (key === 'defaultFormat' && currentPath() === null) void setFormat(formatOf(null));
+  else if (editorKeys.has(key)) editor.setOptions(editorOptions());
 });
+
+systemDark.addEventListener('change', applyMode);
 
 window.addEventListener('blur', () => void saveSession());
 
@@ -159,7 +176,7 @@ void getCurrentWebview().onDragDropEvent((event) => {
 });
 
 const session = boot.session as { lastFile?: unknown; cursor?: unknown; recent?: unknown } | null;
-initFiles(editor, (path) => void setFormat(formatFor(path)), session?.recent);
+initFiles(editor, (path) => void setFormat(formatOf(path)), session?.recent);
 if (boot.open) {
   await openRequest(boot.open);
 } else if (boot.restore && typeof session?.lastFile === 'string') {
@@ -176,6 +193,10 @@ if (boot.measure) {
   requestAnimationFrame(() => setTimeout(() => void invoke('startup_done')));
 }
 
-// Files the OS hands to the running app: listen first, then take what came before.
+// What the Rust side sends this window: settings another window saved, the
+// Settings item of the macOS menu, and files the OS hands to the running app.
+// For those, listen first, then take what came before.
+void getCurrentWindow().listen('settings-saved', (event) => adoptSettings(event.payload));
+void getCurrentWindow().listen('open-settings', openSettings);
 await getCurrentWindow().listen('open-request', openPending);
 void openPending();

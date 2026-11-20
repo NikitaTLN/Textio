@@ -1,5 +1,23 @@
 import { expect, test, vi } from 'vitest';
-import { defaults, initSettings, loadSettings, onSettingChange, setSetting, settings } from './settings';
+import v0 from './fixtures/settings-v0.json';
+import {
+  VERSION,
+  adoptSettings,
+  defaults,
+  initSettings,
+  loadSettings,
+  migrate,
+  onSettingChange,
+  resetSettings,
+  setSetting,
+  settings,
+} from './settings';
+
+const page = () => {
+  const style = { setProperty: vi.fn() };
+  vi.stubGlobal('document', { documentElement: { style } });
+  return style;
+};
 
 test('no settings file gives the defaults without a warning', () => {
   const warn = vi.fn();
@@ -21,23 +39,54 @@ test('good values are kept', () => {
 
 test('a bad value falls back to its default and the other keys survive', () => {
   const warn = vi.fn();
-  const s = loadSettings({ mode: 'neon', editorFontSize: '20', columnWidth: 5, darkTheme: 'mine' }, warn);
+  const s = loadSettings({ version: 1, mode: 'neon', editorFontSize: '20', columnWidth: 5, tabSize: 2.5, darkTheme: 'mine' }, warn);
   expect(s).toEqual({ ...defaults, darkTheme: 'mine' });
-  expect(warn).toHaveBeenCalledTimes(3);
+  expect(warn).toHaveBeenCalledTimes(4);
 });
 
 test('an unknown key is ignored with a warning', () => {
   const warn = vi.fn();
-  expect(loadSettings({ telemetry: true }, warn)).toEqual(defaults);
+  expect(loadSettings({ version: 1, telemetry: true }, warn)).toEqual(defaults);
   expect(warn).toHaveBeenCalledWith(expect.stringContaining('telemetry'));
 });
 
+test('a version 0 file is migrated to version 1', () => {
+  expect(migrate(v0)).toEqual({
+    version: 1,
+    mode: 'dark',
+    editorFont: 'JetBrains Mono',
+    editorFontSize: 18,
+    editorLineHeight: 1.5,
+    wordWrap: false,
+  });
+  const warn = vi.fn();
+  expect(loadSettings(v0, warn)).toEqual({
+    ...defaults,
+    mode: 'dark',
+    editorFont: 'JetBrains Mono',
+    editorFontSize: 18,
+    editorLineHeight: 1.5,
+    wordWrap: false,
+  });
+  expect(warn).not.toHaveBeenCalled();
+});
+
+test('a current file is not touched by the migration, and a nonsense version counts as 0', () => {
+  expect(migrate({ version: VERSION, editorFontSize: 20 })).toEqual({ version: VERSION, editorFontSize: 20 });
+  expect(migrate({ version: 'one', fontSize: 20 })).toEqual({ version: VERSION, editorFontSize: 20 });
+});
+
+test('a file from a newer Textio still loads, with a warning', () => {
+  const warn = vi.fn();
+  expect(loadSettings({ version: VERSION + 1, mode: 'dark', futureKey: 1 }, warn)).toEqual({ ...defaults, mode: 'dark' });
+  expect(warn).toHaveBeenCalledTimes(2);
+});
+
 test('changing a setting applies it, saves it, and tells listeners; a bad value does nothing', () => {
-  const style = { setProperty: vi.fn() };
-  vi.stubGlobal('document', { documentElement: { style } });
+  const style = page();
   const save = vi.fn();
   const heard = vi.fn();
-  initSettings({ zoom: 1.5 }, save);
+  initSettings({ version: 1, zoom: 1.5 }, save);
   onSettingChange(heard);
   expect(style.setProperty).toHaveBeenCalledWith('--editor-size', '24px');
 
@@ -50,5 +99,28 @@ test('changing a setting applies it, saves it, and tells listeners; a bad value 
   setSetting('vimKeys', true);
   expect(settings().zoom).toBe(1.5);
   expect(save).toHaveBeenCalledTimes(1);
+  vi.unstubAllGlobals();
+});
+
+test('resetting a section only touches its own settings', () => {
+  page();
+  const save = vi.fn();
+  initSettings({ version: 1, tabSize: 2, lineNumbers: true, math: true }, save);
+  resetSettings(['tabSize', 'lineNumbers']);
+  expect(settings()).toEqual({ ...defaults, math: true });
+  expect(save).toHaveBeenCalledTimes(1);
+  vi.unstubAllGlobals();
+});
+
+test('settings saved by another window are taken over without saving again', () => {
+  page();
+  const save = vi.fn();
+  const heard = vi.fn();
+  initSettings(null, save);
+  onSettingChange(heard);
+  adoptSettings({ version: 1, mode: 'dark', tabSize: 2 });
+  expect(settings()).toEqual({ ...defaults, mode: 'dark', tabSize: 2 });
+  expect(heard.mock.calls.map((call) => call[0]).sort()).toEqual(['mode', 'tabSize']);
+  expect(save).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
 });

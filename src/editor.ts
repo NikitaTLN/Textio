@@ -1,5 +1,6 @@
 import { Compartment, EditorState, type Extension } from '@codemirror/state';
-import { EditorView, drawSelection, keymap, type ViewUpdate } from '@codemirror/view';
+import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers, type ViewUpdate } from '@codemirror/view';
+import { indentUnit } from '@codemirror/language';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 
 const look = EditorView.theme({
@@ -9,7 +10,12 @@ const look = EditorView.theme({
     fontFamily: 'var(--editor-font)',
     fontSize: 'var(--editor-size)',
     lineHeight: 'var(--editor-line-height)',
+    letterSpacing: 'var(--editor-letter-spacing)',
+    fontVariantLigatures: 'var(--editor-ligatures)',
   },
+  '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--selection) 40%, transparent)' },
+  '.cm-gutters': { border: 'none', backgroundColor: 'transparent', color: 'var(--text-muted)', opacity: '0.7' },
+  '.cm-activeLineGutter': { backgroundColor: 'transparent' },
   '.cm-content': {
     maxWidth: 'calc(var(--column-width) + 48px)',
     margin: '0 auto',
@@ -35,10 +41,40 @@ const look = EditorView.theme({
     { backgroundColor: 'var(--selection)' },
 });
 
+/** The settings the editor itself acts on. */
+export interface EditorOptions {
+  wordWrap: boolean;
+  lineNumbers: boolean;
+  highlightLine: boolean;
+  tabSize: number;
+  indentWithTabs: boolean;
+  spellCheck: boolean;
+}
+
+// With line numbers, the numbers and the text are centered together.
+const numbers = [
+  lineNumbers(),
+  EditorView.theme({
+    '.cm-gutters': { marginLeft: 'auto' },
+    '.cm-content': { marginLeft: '0 !important' },
+  }),
+];
+
+const configure = (o: EditorOptions): Extension => [
+  o.wordWrap ? EditorView.lineWrapping : [],
+  o.lineNumbers ? numbers : [],
+  o.highlightLine ? highlightActiveLine() : [],
+  EditorState.tabSize.of(o.tabSize),
+  indentUnit.of(o.indentWithTabs ? '\t' : ' '.repeat(o.tabSize)),
+  EditorView.contentAttributes.of({ spellcheck: String(o.spellCheck) }),
+];
+
 export interface Editor {
   view: EditorView;
   /** Replaces the whole document and clears the undo history. */
   setDoc(doc: string, cursor?: number): void;
+  /** Applies changed settings. */
+  setOptions(options: EditorOptions): void;
   /** Sets the highlighting for the open file's format. An empty array means none. */
   setLanguage(language: Extension): void;
   /** Sets key handling that must win over the editor's own, such as Vim keys. */
@@ -49,11 +85,12 @@ export interface Editor {
   onUpdate(listener: (update: ViewUpdate) => void): void;
 }
 
-export function createEditor(parent: HTMLElement, wrap: boolean): Editor {
+export function createEditor(parent: HTMLElement, options: EditorOptions): Editor {
   const listeners: ((update: ViewUpdate) => void)[] = [];
   const languageSlot = new Compartment();
   const keysSlot = new Compartment();
   const extraSlot = new Compartment();
+  const optionsSlot = new Compartment();
   let language: Extension = [];
   let keys: Extension = [];
   const extra: Extension[] = [];
@@ -70,7 +107,7 @@ export function createEditor(parent: HTMLElement, wrap: boolean): Editor {
           if (update.docChanged || update.selectionSet) for (const listener of listeners) listener(update);
         }),
         look,
-        wrap ? EditorView.lineWrapping : [],
+        optionsSlot.of(configure(options)),
         languageSlot.of(language),
         extraSlot.of(extra),
       ],
@@ -87,6 +124,10 @@ export function createEditor(parent: HTMLElement, wrap: boolean): Editor {
         selection: { anchor },
         effects: EditorView.scrollIntoView(anchor, { y: 'center' }),
       });
+    },
+    setOptions(next) {
+      options = next;
+      view.dispatch({ effects: optionsSlot.reconfigure(configure(next)) });
     },
     setLanguage(next) {
       language = next;

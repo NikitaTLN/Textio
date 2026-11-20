@@ -30,14 +30,12 @@ export const formats: Format[] = [
   { id: 'text', name: 'Plain text', extensions: ['txt'], renderer: () => import('./text') },
 ];
 
-const byId = (id: string) => formats.find((f) => f.id === id)!;
-
-/** The format for a file, picked by its extension. A file with no path yet is
-    Markdown; an unknown extension is plain text. */
-export function formatFor(path: string | null): Format {
-  if (path === null) return byId('markdown');
+/** The format for a file, picked by its extension. An unknown extension is
+    plain text. A document with no file yet gets `fallback`, the default format. */
+export function formatFor(path: string | null, fallback = 'markdown'): Format {
+  if (path === null) return formats.find((f) => f.id === fallback) ?? formats[0]!;
   const ext = /\.([^./\\]+)$/.exec(path)?.[1]?.toLowerCase();
-  return formats.find((f) => ext !== undefined && f.extensions.includes(ext)) ?? byId('text');
+  return formats.find((f) => ext !== undefined && f.extensions.includes(ext)) ?? formats.find((f) => f.id === 'text')!;
 }
 
 export const escapeHtml = (text: string) =>

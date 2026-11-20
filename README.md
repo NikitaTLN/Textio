@@ -7,8 +7,8 @@ Open it and you get a page of text, nothing else. Call up the preview, the
 command palette, settings, themes, and fonts when you need them.
 
 **Status:** in progress. You can write and read: the editor with syntax
-highlighting, the rendered view, six formats, the command palette, and Vim
-keys work. The settings panel, theme editor, and font picker come next.
+highlighting, the rendered view, six formats, the command palette, settings,
+and Vim keys work. The theme editor and font picker come next.
 [`PROMPT.md`](PROMPT.md) is the product brief. Agent instructions are in
 [`AGENTS.md`](AGENTS.md).
 
@@ -27,6 +27,26 @@ keys work. The settings panel, theme editor, and font picker come next.
 | Djot | `.dj` `.djot` |
 | Textile | `.textile` |
 | Plain text | `.txt` and everything else |
+
+## Settings
+
+`Ctrl+,` opens the settings over the editor; `Esc` closes them. Every change
+takes effect at once, in every open window, and each section has its own
+**Reset to defaults**.
+
+| Section | What you can set |
+|---|---|
+| Appearance | light, dark, or follow the system; zoom; the status line |
+| Fonts | font, size, line height, and letter spacing for the editor and the view; ligatures; the interface font |
+| Writing | line wrapping, column width, line numbers, current-line highlight, tab width, tabs or spaces, spell check, Vim keys |
+| View | maximum width, math, front matter |
+| Files | the format of new documents; clear the recent files |
+| Shortcuts | a list of every shortcut |
+
+They are stored in `settings.json` in the app's config folder
+(`~/Library/Application Support/com.nikitatln.textio/` on macOS). A broken file
+or a bad value never stops Textio from starting: that setting falls back to its
+default.
 
 ## From the terminal
 
@@ -65,6 +85,7 @@ On macOS, use Cmd instead of Ctrl.
 | Action | Shortcut |
 |---|---|
 | Command palette: every action, searchable | `Ctrl+K` |
+| Settings | `Ctrl+,` (on macOS also **Textio → Settings…**) |
 | New | `Ctrl+N` |
 | New window | `Ctrl+Shift+N` |
 | Open | `Ctrl+O`, or drop a file on the window |

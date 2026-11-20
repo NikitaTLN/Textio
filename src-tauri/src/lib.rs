@@ -39,9 +39,15 @@ fn save_session(app: AppHandle, session: Value) -> Result<(), String> {
     config::save(&config::dir(&app), "session.json", &session).map_err(|err| err.to_string())
 }
 
+/// Saves the settings and tells the other windows, so they all show the same.
 #[tauri::command(async)]
-fn save_settings(app: AppHandle, settings: Value) -> Result<(), String> {
-    config::save(&config::dir(&app), "settings.json", &settings).map_err(|err| err.to_string())
+fn save_settings(window: WebviewWindow, settings: Value) -> Result<(), String> {
+    use tauri::{Emitter, Manager};
+    let app = window.app_handle();
+    for label in app.webview_windows().keys().filter(|label| *label != window.label()) {
+        let _ = app.emit_to(label, "settings-saved", &settings);
+    }
+    config::save(&config::dir(app), "settings.json", &settings).map_err(|err| err.to_string())
 }
 
 /// Opens another window: empty, or on the file in `request`.
@@ -102,11 +108,13 @@ fn startup_done(app: AppHandle, startup: State<Startup>) {
 
 /// macOS always has a menu bar, and its Edit menu is what makes Cmd+C and
 /// Cmd+V work. This is the smallest standard one. Quit closes the windows
-/// instead of ending the process, so each can ask about unsaved changes.
+/// instead of ending the process, so each can ask about unsaved changes, and
+/// Settings is where a Mac user looks for it.
 #[cfg(target_os = "macos")]
 fn mac_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem as Item, Submenu};
     let quit = MenuItem::with_id(app, "quit", "Quit Textio", true, Some("Cmd+Q"))?;
+    let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("Cmd+,"))?;
     let line = Item::separator(app)?;
     Menu::with_items(
         app,
@@ -117,6 +125,8 @@ fn mac_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
                 true,
                 &[
                     &Item::about(app, None, None)?,
+                    &line,
+                    &settings,
                     &line,
                     &Item::hide(app, None)?,
                     &Item::hide_others(app, None)?,
@@ -179,6 +189,15 @@ fn hand_to_macos(cli: &cli::Cli) -> bool {
     open.status().is_ok_and(|status| status.success())
 }
 
+/// The window the user is working in.
+#[cfg(target_os = "macos")]
+fn front_window(app: &AppHandle) -> Option<WebviewWindow> {
+    use tauri::Manager;
+    let windows = app.webview_windows();
+    let focused = windows.values().find(|window| window.is_focused().unwrap_or(false));
+    focused.or_else(|| windows.values().next()).cloned()
+}
+
 /// A file dropped on the Dock icon, opened from Finder, or sent by `textio file`.
 #[cfg(target_os = "macos")]
 fn opened(app: &AppHandle, urls: &[tauri::Url]) {
@@ -186,9 +205,7 @@ fn opened(app: &AppHandle, urls: &[tauri::Url]) {
     app.state::<Pending>().0.lock().unwrap().extend(urls.iter().filter_map(cli::from_url));
     // One window decides: it takes the file if it is empty, or opens a new window.
     // If no page is listening yet, it asks for pending files when it starts.
-    let windows = app.webview_windows();
-    let focused = windows.values().find(|window| window.is_focused().unwrap_or(false));
-    if let Some(window) = focused.or_else(|| windows.values().next()) {
+    if let Some(window) = front_window(app) {
         let _ = app.emit_to(window.label(), "open-request", ());
         let _ = window.set_focus();
     }
@@ -234,10 +251,14 @@ pub fn run(started: Instant) {
         .enable_macos_default_menu(false)
         .menu(mac_menu)
         .on_menu_event(|app, event| {
+            use tauri::{Emitter, Manager};
             if event.id() == "quit" {
-                use tauri::Manager;
                 for window in app.webview_windows().values() {
                     let _ = window.close();
+                }
+            } else if event.id() == "settings" {
+                if let Some(window) = front_window(app) {
+                    let _ = app.emit_to(window.label(), "open-settings", ());
                 }
             }
         });
