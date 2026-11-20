@@ -70,7 +70,7 @@ font.
 
 ## Themes
 
-Ten themes are built in. Pick one for light mode and one for dark mode in
+Sixteen themes are built in. Pick one for light mode and one for dark mode in
 Settings → Appearance.
 
 | Light | Dark |
@@ -80,6 +80,13 @@ Settings → Appearance.
 | **Mist**: cool blue-grey | **Night**: deep navy |
 | **Meadow**: soft green | **Forest**: dark green |
 | **Blossom**: pale rose | **Dusk**: purple with amber |
+| **Claude Light**: cream with a clay accent | **Claude Dark**: warm charcoal with a clay accent |
+| **Codex Light**: plain white and black | **Codex Dark**: neutral near-black |
+| **VS Code Light**: the colors of Light+ | **VS Code Dark**: the colors of Dark+ |
+
+The last six follow the look of the apps they are named after, so Textio can
+sit next to them without standing out. Textio is not affiliated with any of
+them.
 
 **Edit themes…** there, or **Themes** in the command palette, opens the theme
 editor:
