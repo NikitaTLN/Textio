@@ -9,6 +9,7 @@
   font-family: var(--preview-font);
   font-size: var(--preview-size);
   line-height: var(--preview-line-height);
+  letter-spacing: var(--preview-letter-spacing);
   overflow-wrap: break-word;
 }
 

@@ -83,9 +83,10 @@ export async function toggleView(from: Source): Promise<void> {
   pane.focus();
 }
 
-/** Redraws the view after another document was opened. */
-export async function refreshView(): Promise<void> {
+/** Redraws the view after another document was opened, or, with `keep`, after
+    a setting changed how the same document is rendered. */
+export async function refreshView(keep = false): Promise<void> {
   if (!viewing()) return;
   await draw();
-  pane!.scrollTop = 0;
+  if (!keep) pane!.scrollTop = 0;
 }

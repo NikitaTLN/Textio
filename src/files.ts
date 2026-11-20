@@ -37,6 +37,8 @@ export function initFiles(e: Editor, onDocument: typeof documentChanged, recentF
 
 export const markChanged = () => setDirty(true);
 
+export const currentPath = (): string | null => path;
+
 /** Remembers the open file and cursor so the next start can reopen them. */
 export function saveSession(): Promise<void> {
   const cursor = editor.view.state.selection.main.head;
