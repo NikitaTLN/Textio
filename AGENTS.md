@@ -39,6 +39,9 @@ Where the build differs from the brief, on the owner's instruction:
   syntax highlighting, nothing rendered) and the view (the rendered document).
   There is no split view, so no divider and no scroll sync.
 - **macOS is supported** next to Linux and Windows.
+- **A command line:** `textio [--view] [file]` (`src-tauri/src/cli.rs`). On
+  macOS a run from a terminal hands the file to the running app with `open`
+  and a `textio://` link, and exits; the app receives it as an "opened" event.
 - **Vim keys** are a setting (`vimKeys`, off by default), toggled from the
   command palette. `:w`, `:q`, and `:wq` work.
 
@@ -109,6 +112,7 @@ bring that back. Set `TEXTIO_CONFIG_DIR` to run against another config folder.
 | Release binary only | `pnpm tauri build --no-bundle` |
 | Release build with installers | `pnpm tauri build` |
 | Look at the UI in a browser | `pnpm dev`, then open `http://localhost:1420/dev.html?file=/samples/sample.md` |
+| Install on this Mac | `pnpm tauri build --bundles app`, copy `src-tauri/target/release/bundle/macos/Textio.app` to `/Applications`, then delete the copy in `target/` so macOS finds only one |
 | Start time | `pnpm measure` (runs the release binary with `--measure-startup` 10 times; reports the median, fails over the budget) |
 
 Keep this table up to date when commands change.

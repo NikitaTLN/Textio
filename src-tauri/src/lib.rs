@@ -1,6 +1,10 @@
+mod cli;
 mod config;
 
+use serde_json::Value;
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use tauri::webview::Color;
 use tauri::{AppHandle, State, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -12,9 +16,17 @@ struct Startup {
     measure: bool,
 }
 
+/// Files the OS asked a running Textio to open, until a window takes them.
+#[derive(Default)]
+struct Pending(Mutex<VecDeque<Value>>);
+
 #[tauri::command(async)]
 fn read_file(path: String) -> Result<String, String> {
-    std::fs::read_to_string(path).map_err(|err| err.to_string())
+    std::fs::read_to_string(path).map_err(|err| match err.kind() {
+        // The page tells this one apart: a missing file can be a new document.
+        std::io::ErrorKind::NotFound => "not found".into(),
+        _ => err.to_string(),
+    })
 }
 
 #[tauri::command(async)]
@@ -23,28 +35,35 @@ fn write_file(path: String, text: String) -> Result<(), String> {
 }
 
 #[tauri::command(async)]
-fn save_session(app: AppHandle, session: serde_json::Value) -> Result<(), String> {
+fn save_session(app: AppHandle, session: Value) -> Result<(), String> {
     config::save(&config::dir(&app), "session.json", &session).map_err(|err| err.to_string())
 }
 
 #[tauri::command(async)]
-fn save_settings(app: AppHandle, settings: serde_json::Value) -> Result<(), String> {
+fn save_settings(app: AppHandle, settings: Value) -> Result<(), String> {
     config::save(&config::dir(&app), "settings.json", &settings).map_err(|err| err.to_string())
 }
 
+/// Opens another window: empty, or on the file in `request`.
 #[tauri::command(async)]
-fn new_window(app: AppHandle) -> Result<(), String> {
-    open_window(&app, false, false).map_err(|err| err.to_string())
+fn new_window(app: AppHandle, request: Option<Value>) -> Result<(), String> {
+    open_window(&app, false, false, false, request).map_err(|err| err.to_string())
 }
 
-/// Opens an editor window. The first one reopens the last file; later ones start empty.
-fn open_window(app: &AppHandle, first: bool, measure: bool) -> tauri::Result<()> {
+/// The next file the OS asked Textio to open, if any.
+#[tauri::command]
+fn take_open_request(pending: State<Pending>) -> Option<Value> {
+    pending.0.lock().unwrap().pop_front()
+}
+
+/// Opens an editor window. `restore` reopens the last file; `request` opens another one.
+fn open_window(app: &AppHandle, first: bool, measure: bool, restore: bool, request: Option<Value>) -> tauri::Result<()> {
     static OPENED: AtomicUsize = AtomicUsize::new(1);
     let label = match first {
         true => "main".to_owned(),
         false => format!("main-{}", OPENED.fetch_add(1, Ordering::Relaxed)),
     };
-    let boot = config::boot(&config::dir(app), measure, first);
+    let boot = config::boot(&config::dir(app), measure, restore, request);
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::default())
         .title("Textio")
         .inner_size(880.0, 720.0)
@@ -136,8 +155,59 @@ fn mac_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     )
 }
 
+/// Run from a terminal, the app inside Textio.app hands the request to macOS
+/// and returns at once. macOS starts Textio, or passes the file to the one
+/// already running, so there is never a second copy in the Dock.
+#[cfg(target_os = "macos")]
+fn hand_to_macos(cli: &cli::Cli) -> bool {
+    use std::io::IsTerminal;
+    if cli.measure || cli.await_open || !std::io::stdin().is_terminal() {
+        return false;
+    }
+    let exe = std::env::current_exe().and_then(|exe| exe.canonicalize());
+    let Some(bundle) = exe.ok().and_then(|exe| Some(exe.ancestors().nth(3)?.to_owned())) else {
+        return false;
+    };
+    if bundle.extension().is_none_or(|ext| ext != "app") {
+        return false; // a plain binary, as in development: just run it
+    }
+    let mut open = std::process::Command::new("open");
+    open.arg("-a").arg(bundle);
+    if let Some(url) = cli.open.as_ref().and_then(cli::to_url) {
+        open.arg(url).args(["--args", "--await-open"]);
+    }
+    open.status().is_ok_and(|status| status.success())
+}
+
+/// A file dropped on the Dock icon, opened from Finder, or sent by `textio file`.
+#[cfg(target_os = "macos")]
+fn opened(app: &AppHandle, urls: &[tauri::Url]) {
+    use tauri::{Emitter, Manager};
+    app.state::<Pending>().0.lock().unwrap().extend(urls.iter().filter_map(cli::from_url));
+    // One window decides: it takes the file if it is empty, or opens a new window.
+    // If no page is listening yet, it asks for pending files when it starts.
+    let windows = app.webview_windows();
+    let focused = windows.values().find(|window| window.is_focused().unwrap_or(false));
+    if let Some(window) = focused.or_else(|| windows.values().next()) {
+        let _ = app.emit_to(window.label(), "open-request", ());
+        let _ = window.set_focus();
+    }
+}
+
 pub fn run(started: Instant) {
-    let measure = std::env::args().any(|arg| arg == "--measure-startup");
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let cli = match cli::parse(std::env::args().skip(1), &cwd) {
+        Ok(cli) => cli,
+        Err(cli::Exit(text, code)) => {
+            print!("{text}");
+            std::process::exit(code);
+        }
+    };
+    #[cfg(target_os = "macos")]
+    if hand_to_macos(&cli) {
+        return;
+    }
+    let cli::Cli { open, measure, await_open } = cli;
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -148,12 +218,14 @@ pub fn run(started: Instant) {
                 .build(),
         )
         .manage(Startup { started, measure })
+        .manage(Pending::default())
         .invoke_handler(tauri::generate_handler![
             read_file,
             write_file,
             save_session,
             save_settings,
             new_window,
+            take_open_request,
             set_background,
             startup_done
         ]);
@@ -170,7 +242,16 @@ pub fn run(started: Instant) {
             }
         });
     builder
-        .setup(move |app| Ok(open_window(app.handle(), true, measure)?))
-        .run(tauri::generate_context!())
-        .expect("error while running Textio");
+        .setup(move |app| {
+            let restore = open.is_none() && !await_open;
+            Ok(open_window(app.handle(), true, measure, restore, open)?)
+        })
+        .build(tauri::generate_context!())
+        .expect("error while starting Textio")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                opened(_app, &urls);
+            }
+        });
 }

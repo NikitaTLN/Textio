@@ -82,15 +82,28 @@ export async function newFile(): Promise<void> {
   if (await confirmDiscard()) show('', 0, null);
 }
 
-/** Opens `p`, or asks which file to open. `quiet` skips the notice when the file can't be read. */
-export async function openFile(p?: string, cursor = 0, quiet = false): Promise<void> {
+/** True for a window that has nothing in it yet: no file, no text, no changes. */
+export const pristine = (): boolean => path === null && !dirty && editor.view.state.doc.length === 0;
+
+export interface OpenOptions {
+  /** Where to put the cursor. */
+  cursor?: number;
+  /** Don't show a notice when the file can't be read. */
+  quiet?: boolean;
+  /** Start an empty document at this path when the file doesn't exist yet. */
+  create?: boolean;
+}
+
+/** Opens `p`, or asks which file to open. */
+export async function openFile(p?: string, { cursor = 0, quiet = false, create = false }: OpenOptions = {}): Promise<void> {
   if (!(await confirmDiscard())) return;
   const chosen = p ?? (await open({ multiple: false, directory: false }));
   if (typeof chosen !== 'string') return;
   try {
     show(await invoke<string>('read_file', { path: chosen }), cursor, chosen);
   } catch (err) {
-    if (!quiet) notice(`Can't open ${baseName(chosen)}: ${err}`);
+    if (create && err === 'not found') show('', 0, chosen);
+    else if (!quiet) notice(`Can't open ${baseName(chosen)}: ${err}`);
   }
 }
 

@@ -11,6 +11,7 @@ import {
   markChanged,
   newFile,
   openFile,
+  pristine,
   recentFiles,
   saveFile,
   saveSession,
@@ -55,6 +56,23 @@ async function toggleView(): Promise<void> {
   await (preview ??= await import('./preview')).toggleView(source);
 }
 
+async function setView(on: boolean): Promise<void> {
+  if ((preview?.viewing() ?? false) !== on) await toggleView();
+}
+
+/** Opens a file the command line or the OS asked for: here when this window
+    is still empty, in a new window when it isn't. */
+async function openRequest(request: OpenRequest): Promise<void> {
+  if (!pristine()) return void invoke('new_window', { request });
+  await openFile(request.path, { create: true });
+  await setView(request.view);
+}
+
+/** Takes the files the OS handed to the running app, one at a time. */
+async function openPending(): Promise<void> {
+  for (let request; (request = await invoke<OpenRequest | null>('take_open_request')); ) await openRequest(request);
+}
+
 async function showStatus(): Promise<void> {
   (status ??= await import('./status')).setStatus(source, settings().statusLine);
 }
@@ -80,7 +98,7 @@ const fixed: Action[] = [
   { title: 'Open…', keys: ['Mod-o'], run: () => openFile() },
   { title: 'Save', keys: ['Mod-s'], run: () => saveFile() },
   { title: 'Save As…', keys: ['Mod-Shift-s'], run: () => saveFile(true) },
-  { title: 'New Window', keys: ['Mod-Shift-n'], run: () => invoke('new_window') },
+  { title: 'New Window', keys: ['Mod-Shift-n'], run: () => invoke('new_window', { request: null }) },
   { title: 'Switch Between Edit and View', keys: ['Mod-e'], run: toggleView },
   { title: 'Find', keys: ['Mod-f'], run: () => find(false) },
   { title: 'Replace', keys: ['Mod-Alt-f', 'Mod-h'], run: () => find(true) },
@@ -142,8 +160,10 @@ void getCurrentWebview().onDragDropEvent((event) => {
 
 const session = boot.session as { lastFile?: unknown; cursor?: unknown; recent?: unknown } | null;
 initFiles(editor, (path) => void setFormat(formatFor(path)), session?.recent);
-if (boot.restore && typeof session?.lastFile === 'string') {
-  await openFile(session.lastFile, typeof session.cursor === 'number' ? session.cursor : 0, true);
+if (boot.open) {
+  await openRequest(boot.open);
+} else if (boot.restore && typeof session?.lastFile === 'string') {
+  await openFile(session.lastFile, { cursor: typeof session.cursor === 'number' ? session.cursor : 0, quiet: true });
 }
 
 editor.view.focus();
@@ -155,3 +175,7 @@ if (boot.measure) {
   // so by then the editor is on screen and takes input.
   requestAnimationFrame(() => setTimeout(() => void invoke('startup_done')));
 }
+
+// Files the OS hands to the running app: listen first, then take what came before.
+await getCurrentWindow().listen('open-request', openPending);
+void openPending();
