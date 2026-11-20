@@ -1,5 +1,6 @@
 // Starts the release binary with --measure-startup several times and reports
-// the median start time against the 300 ms budget.
+// the median start time against the budget: 300 ms, or 500 ms on macOS, where
+// the system webview alone takes about 390 ms.
 //   in-process: from the first line of main() to the editor taking input
 //   launch:     from just before the process is spawned to the same moment
 // The first run is a cold start and is reported but not counted.
@@ -8,7 +9,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const BUDGET = 300;
+const BUDGET = process.platform === 'darwin' ? 500 : 300;
 const RUNS = Number(process.argv[2] ?? 10);
 const exe = process.platform === 'win32' ? 'textio.exe' : 'textio';
 const binary = resolve(import.meta.dirname, '../src-tauri/target/release', exe);
