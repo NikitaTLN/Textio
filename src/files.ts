@@ -5,6 +5,8 @@ import type { Editor } from './editor';
 import { notice } from './notice';
 
 let editor: Editor;
+/** Called when another document is shown or the document gets a new path. */
+let documentChanged: (path: string | null) => void;
 let path: string | null = null;
 let dirty = false;
 /** The file used CRLF line ends when it was read, so it is written back that way. */
@@ -21,9 +23,11 @@ function setDirty(value: boolean, force = false): void {
   void getCurrentWindow().setTitle(windowTitle(path, dirty));
 }
 
-export function initFiles(e: Editor): void {
+export function initFiles(e: Editor, onDocument: typeof documentChanged): void {
   editor = e;
+  documentChanged = onDocument;
   setDirty(false, true);
+  documentChanged(path);
 }
 
 export const markChanged = () => setDirty(true);
@@ -41,6 +45,7 @@ function show(text: string, cursor: number, p: string | null): void {
   path = p;
   setDirty(false, true);
   void saveSession();
+  documentChanged(path);
 }
 
 /** Asks what to do with unsaved changes. Returns false when the user cancels. */
@@ -87,9 +92,11 @@ export async function saveFile(as = false): Promise<boolean> {
     notice(`Can't save ${baseName(target)}: ${err}`);
     return false;
   }
+  const moved = target !== path;
   path = target;
   // Anything typed while the write was running is still unsaved.
   setDirty(editor.view.state.doc !== doc, true);
   void saveSession();
+  if (moved) documentChanged(path);
   return true;
 }

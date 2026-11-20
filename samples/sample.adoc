@@ -1,0 +1,40 @@
+= AsciiDoc sample
+:toc: macro
+
+A paragraph with _emphasis_, *strong text*, `inline code`, and a
+https://asciidoc.org[link].
+
+== Lists
+
+* First item
+* Second item
+. Nested one
+. Nested two
+
+== Quote and code
+
+// A comment that the view doesn't show.
+
+[quote]
+____
+Simplicity is the ultimate sophistication.
+____
+
+[source,js]
+----
+// Greets one person.
+function greet(name) {
+  return `Hello, ${name}!`;
+}
+----
+
+NOTE: An admonition stands out from the text.
+
+== Table
+
+|===
+| Format | Extension
+
+| AsciiDoc
+| .adoc
+|===

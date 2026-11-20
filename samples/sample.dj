@@ -1,0 +1,34 @@
+# Djot sample
+
+A paragraph with _emphasis_, *strong text*, {-deleted text-}, `inline code`,
+and a [link](https://djot.net).
+
+## Lists
+
+- First item
+- Second item
+
+  1. Nested one
+  2. Nested two
+
+- [x] A finished task
+- [ ] An open task
+
+## Quote and code
+
+{% A comment that the view doesn't show. %}
+
+> Simplicity is the ultimate sophistication.
+
+```js
+// Greets one person.
+function greet(name) {
+  return `Hello, ${name}!`;
+}
+```
+
+## Table
+
+| Format | Extension |
+|--------|:---------:|
+| Djot   | `.dj`     |

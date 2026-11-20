@@ -1,0 +1,91 @@
+import { openUrl } from '@tauri-apps/plugin-opener';
+import type { Editor } from './editor';
+import { escapeHtml, type Format, type RenderOptions } from './formats/registry';
+import { highlightCode } from './highlight';
+import './preview.css';
+import { sanitize } from './sanitize';
+
+export interface Source {
+  editor: Editor;
+  format: () => Format;
+  options: () => RenderOptions;
+}
+
+let source: Source;
+/** The scrolling area. Its one child, the page, is the centered column of text. */
+let pane: HTMLElement | undefined;
+let draws = 0;
+
+export const viewing = () => document.body.classList.contains('viewing');
+
+const position = (el: HTMLElement) => el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
+const scrollTo = (el: HTMLElement, at: number) => {
+  el.scrollTop = at * (el.scrollHeight - el.clientHeight);
+};
+
+async function draw(): Promise<void> {
+  const turn = ++draws;
+  const format = source.format();
+  let html: string;
+  try {
+    const { render } = await format.renderer();
+    html = await render(source.editor.view.state.doc.toString(), source.options());
+  } catch (err) {
+    html = `<p class="render-error">Can't show this ${format.name} document: ${escapeHtml(String(err))}</p>`;
+  }
+  if (turn !== draws || !pane) return; // a newer draw has started
+  const page = pane.firstElementChild!;
+  page.innerHTML = sanitize(html);
+  void highlightCode(page);
+}
+
+function leave(): void {
+  const at = position(pane!);
+  document.body.classList.remove('viewing');
+  scrollTo(source.editor.view.scrollDOM, at);
+  source.editor.view.focus();
+}
+
+function create(): HTMLElement {
+  const el = document.createElement('article');
+  el.id = 'preview';
+  el.tabIndex = -1;
+  el.append(document.createElement('div'));
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') leave();
+  });
+  // Links never open inside the app: web links go to the system browser, and
+  // links within the document scroll to their target.
+  el.addEventListener('click', (e) => {
+    const href = (e.target as Element).closest('a')?.getAttribute('href');
+    if (href == null) return;
+    e.preventDefault();
+    if (href.startsWith('#')) {
+      const id = CSS.escape(decodeURIComponent(href.slice(1)));
+      el.querySelector(`#${id}, [name="${id}"]`)?.scrollIntoView();
+    } else if (/^(?:https?|mailto):/i.test(href)) {
+      void openUrl(href);
+    }
+  });
+  document.body.append(el);
+  return el;
+}
+
+/** Switches between the editor and the rendered view of the same document. */
+export async function toggleView(from: Source): Promise<void> {
+  source = from;
+  if (viewing()) return leave();
+  pane ??= create();
+  const at = position(source.editor.view.scrollDOM);
+  await draw();
+  document.body.classList.add('viewing');
+  scrollTo(pane, at);
+  pane.focus();
+}
+
+/** Redraws the view after another document was opened. */
+export async function refreshView(): Promise<void> {
+  if (!viewing()) return;
+  await draw();
+  pane!.scrollTop = 0;
+}

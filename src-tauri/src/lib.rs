@@ -101,6 +101,7 @@ pub fn run(started: Instant) {
     let measure = std::env::args().any(|arg| arg == "--measure-startup");
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(
             // The window is shown by hand in `setup`, so its visibility isn't restored.
             tauri_plugin_window_state::Builder::default()
@@ -137,6 +138,8 @@ pub fn run(started: Instant) {
                 .visible(false)
                 .background_color(boot.background(false))
                 .initialization_script(&boot.script)
+                // The window only ever shows the app itself. Links go to the system browser.
+                .on_navigation(|url| matches!(url.host_str(), Some("localhost" | "tauri.localhost")))
                 .build()?;
             // Only an existing window can say which theme the OS is in. Fix the
             // background before anything is on screen, then show the window at

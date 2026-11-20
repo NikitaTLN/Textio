@@ -1,0 +1,25 @@
+h1. Textile sample
+
+A paragraph with _emphasis_, *strong text*, -deleted text-, @inline code@,
+and a "link":https://textile-lang.com.
+
+h2. Lists
+
+* First item
+* Second item
+## Nested one
+## Nested two
+
+h2. Quote and code
+
+bq. Simplicity is the ultimate sophistication.
+
+bc. // Greets one person.
+function greet(name) {
+  return `Hello, ${name}!`;
+}
+
+h2. Table
+
+|_. Format |_. Extension |
+| Textile | .textile |

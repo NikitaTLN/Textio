@@ -26,12 +26,19 @@ The brief is built in seven phases, one branch and PR each:
 | Phase | What | State |
 |---|---|---|
 | 1 | Scaffold: Tauri, CodeMirror, open and save, settings and theme injected at start, start-time measurement | done |
-| 2 | Preview, formats, syntax highlighting, status line | not started |
+| 2 | Edit and view modes, formats, syntax highlighting, status line | done |
 | 3 | Command palette, recent files, all shortcuts | not started |
 | 4 | Settings storage, migrations, settings panel | not started |
 | 5 | Theme system, built-in themes, theme editor | not started |
 | 6 | Font listing, font picker, font settings | not started |
 | 7 | HTML export, autosave, file watching, focus mode, typewriter scrolling | not started |
+
+Where the build differs from the brief, on the owner's instruction:
+
+- **Two modes, not three.** `Ctrl+E` switches between the editor (raw text with
+  syntax highlighting, nothing rendered) and the view (the rendered document).
+  There is no split view, so no divider and no scroll sync.
+- **macOS is supported** next to Linux and Windows.
 
 ## Hard rules
 
@@ -66,16 +73,18 @@ on macOS, Linux (Arch, Wayland and X11), and Windows. For now it is built and
 measured on macOS only, so keep the code portable: no macOS-only APIs without a
 fallback.
 
-Layout (`src/formats/` and `samples/` come with phase 2):
+Layout:
 
 | Path | Holds |
 |---|---|
 | `src/` | Frontend. Roughly one file per feature |
-| `src/formats/` | One renderer per format, plus `registry.ts` |
+| `src/formats/` | One renderer per format for the view, plus `registry.ts` |
+| `src/modes/` | The editor's syntax highlighting, one file per format |
 | `src/themes/` | The built-in themes as JSON files |
 | `src-tauri/` | Rust: start-up, settings and theme loading, the font list, file watching |
 | `scripts/` | The bundle-size and start-time checks |
 | `samples/` | One sample document per format |
+| `dev.html` | The frontend in a plain browser with a fake Rust side |
 
 How start-up works: Rust reads `settings.json`, both active themes, and
 `session.json` from the app config folder, and hands them to the page as
@@ -97,6 +106,7 @@ bring that back. Set `TEXTIO_CONFIG_DIR` to run against another config folder.
 | Start-up JS size | `pnpm build && pnpm size` (fails over 150 KB gzipped) |
 | Release binary only | `pnpm tauri build --no-bundle` |
 | Release build with installers | `pnpm tauri build` |
+| Look at the UI in a browser | `pnpm dev`, then open `http://localhost:1420/dev.html?file=/samples/sample.md` |
 | Start time | `pnpm measure` (runs the release binary with `--measure-startup` 10 times; reports the median, fails over 300 ms) |
 
 Keep this table up to date when commands change.
@@ -104,8 +114,11 @@ Keep this table up to date when commands change.
 ## Extending
 
 - **New format:** one file in `src/formats/` behind the shared `render()`
-  interface, one line in the registry, a sample in `samples/`, a snapshot test,
-  and a sanitizer test (`<script>` and `onerror=` are stripped).
+  interface, one line in the registry, and a sample in `samples/`. The snapshot
+  test and the sanitizer test (`<script>` and `onerror=` are stripped) run for
+  every format in the registry; add an attack string for the new one. Editor
+  highlighting is one more file in `src/modes/`, most easily with `markup()`
+  from `src/modes/stream.ts`.
 - **New theme token:** add it to the schema, every built-in theme, the theme
   editor's sample document, and the contrast test if it is a text color.
 - **New setting:** a default, a migration if the shape changes (bump

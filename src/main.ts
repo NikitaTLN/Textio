@@ -3,6 +3,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { createEditor } from './editor';
 import { confirmDiscard, initFiles, markChanged, newFile, openFile, saveFile, saveSession } from './files';
+import { formatFor } from './formats/registry';
 import { shortcut } from './keys';
 import { applySettings, loadSettings } from './settings';
 import { applyTheme, pickTheme } from './theme';
@@ -15,22 +16,56 @@ const theme = () => pickTheme(settings.mode, boot.themes, systemDark.matches);
 applySettings(settings);
 applyTheme(theme());
 
-const editor = createEditor(document.getElementById('editor')!, settings.wordWrap, markChanged);
-initFiles(editor);
+const editor = createEditor(document.getElementById('editor')!, settings.wordWrap);
+editor.onUpdate((update) => {
+  if (update.docChanged) markChanged();
+});
+
+let format = formatFor(null);
+const source = {
+  editor,
+  format: () => format,
+  options: () => ({ math: settings.math, frontMatter: settings.showFrontMatter }),
+};
+
+// The view and the status line load the first time they are called up.
+let preview: typeof import('./preview') | undefined;
+let status: typeof import('./status') | undefined;
+
+async function loadMode(): Promise<void> {
+  const wanted = format;
+  const mode = wanted.mode ? (await wanted.mode()).default : [];
+  if (format === wanted) editor.setLanguage(mode);
+}
+
+initFiles(editor, (path) => {
+  format = formatFor(path);
+  void loadMode();
+  void preview?.refreshView();
+  status?.refreshStatus();
+});
 
 const actions: Record<string, () => unknown> = {
   'Mod-n': newFile,
   'Mod-o': () => openFile(),
   'Mod-s': () => saveFile(),
   'Mod-Shift-s': () => saveFile(true),
+  'Mod-e': async () => (preview ??= await import('./preview')).toggleView(source),
+  'Mod-/': async () => (status ??= await import('./status')).toggleStatus(source),
 };
 
-window.addEventListener('keydown', (e) => {
-  const action = actions[shortcut(e) ?? ''];
-  if (!action) return;
-  e.preventDefault();
-  void action();
-});
+// Capture, so these win over the editor's own bindings for the same keys.
+window.addEventListener(
+  'keydown',
+  (e) => {
+    const action = actions[shortcut(e) ?? ''];
+    if (!action) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void action();
+  },
+  true,
+);
 
 systemDark.addEventListener('change', () => {
   applyTheme(theme());

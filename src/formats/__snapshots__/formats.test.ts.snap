@@ -1,0 +1,286 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AsciiDoc > renders its sample 1`] = `
+"<h1>AsciiDoc sample</h1>
+<div id="preamble">
+<div class="sectionbody">
+<div class="paragraph">
+<p>A paragraph with <em>emphasis</em>, <strong>strong text</strong>, <code>inline code</code>, and a
+<a href="https://asciidoc.org">link</a>.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_lists">Lists</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p>First item</p>
+</li>
+<li>
+<p>Second item</p>
+<div class="olist arabic">
+<ol class="arabic">
+<li>
+<p>Nested one</p>
+</li>
+<li>
+<p>Nested two</p>
+</li>
+</ol>
+</div>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_quote_and_code">Quote and code</h2>
+<div class="sectionbody">
+<div class="quoteblock">
+<blockquote>
+<div class="paragraph">
+<p>Simplicity is the ultimate sophistication.</p>
+</div>
+</blockquote>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-js" data-lang="js">// Greets one person.
+function greet(name) {
+  return \`Hello, \${name}!\`;
+}</code></pre>
+</div>
+</div>
+<div class="admonitionblock note">
+<table>
+<tbody><tr>
+<td class="icon">
+<div class="title">Note</div>
+</td>
+<td class="content">
+An admonition stands out from the text.
+</td>
+</tr>
+</tbody></table>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_table">Table</h2>
+<div class="sectionbody">
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Format</th>
+<th class="tableblock halign-left valign-top">Extension</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">AsciiDoc</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">.adoc</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>"
+`;
+
+exports[`Djot > renders its sample 1`] = `
+"<section id="Djot-sample">
+<h1>Djot sample</h1>
+<p>A paragraph with <em>emphasis</em>, <strong>strong text</strong>, <del>deleted text</del>, <code>inline code</code>,
+and a <a href="https://djot.net">link</a>.</p>
+<section id="Lists">
+<h2>Lists</h2>
+<ul>
+<li>
+First item
+</li>
+<li>
+Second item
+<ol>
+<li>
+Nested one
+</li>
+<li>
+Nested two
+</li>
+</ol>
+</li>
+</ul>
+<ul class="task-list">
+<li>
+<input disabled="" type="checkbox" checked="">
+A finished task
+</li>
+<li>
+<input disabled="" type="checkbox">
+An open task
+</li>
+</ul>
+</section>
+<section id="Quote-and-code">
+<h2>Quote and code</h2>
+<blockquote>
+<p>Simplicity is the ultimate sophistication.</p>
+</blockquote>
+<pre><code class="language-js">// Greets one person.
+function greet(name) {
+  return \`Hello, \${name}!\`;
+}
+</code></pre>
+</section>
+<section id="Table">
+<h2>Table</h2>
+<table>
+<tbody><tr>
+<th>Format</th>
+<th style="text-align: center;">Extension</th>
+</tr>
+<tr>
+<td>Djot</td>
+<td style="text-align: center;"><code>.dj</code></td>
+</tr>
+</tbody></table>
+</section>
+</section>
+"
+`;
+
+exports[`Markdown > renders its sample 1`] = `
+"<h1>Markdown sample</h1>
+<p>A paragraph with <em>emphasis</em>, <strong>strong text</strong>, <s>strikethrough</s>, <code>inline code</code>,
+a <a href="https://commonmark.org">link</a>, and an autolink: <a href="https://example.com">https://example.com</a>.</p>
+<h2>Lists</h2>
+<ul>
+<li>
+<p>First item</p>
+</li>
+<li>
+<p>Second item</p>
+<ol>
+<li>Nested one</li>
+<li>Nested two</li>
+</ol>
+</li>
+<li class="task">
+<p><input type="checkbox" disabled="" checked=""> A finished task</p>
+</li>
+<li class="task">
+<p><input type="checkbox" disabled=""> An open task</p>
+</li>
+</ul>
+<h2>Quote and code</h2>
+<blockquote>
+<p>Simplicity is the ultimate sophistication.</p>
+</blockquote>
+<pre><code class="language-js">// Greets one person.
+function greet(name) {
+  return \`Hello, \${name}!\`;
+}
+</code></pre>
+<pre><code>A block with no language stays plain.
+</code></pre>
+<h2>Table</h2>
+<table>
+<thead>
+<tr>
+<th>Format</th>
+<th style="text-align:center">Extension</th>
+<th style="text-align:right">Rendered by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Markdown</td>
+<td style="text-align:center"><code>.md</code></td>
+<td style="text-align:right">markdown-it</td>
+</tr>
+<tr>
+<td>Djot</td>
+<td style="text-align:center"><code>.dj</code></td>
+<td style="text-align:right">djot</td>
+</tr>
+</tbody>
+</table>
+<p>A claim that needs a source.<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr>
+
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>And here is the source. <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+"
+`;
+
+exports[`Org-mode > renders its sample 1`] = `
+"<h1>Org-mode sample</h1><p>A paragraph with <em>emphasis</em>, <strong>strong text</strong>, <del>strikethrough</del>, <code class="inline-verbatim">inline code</code>,
+and a <a href="https://orgmode.org">link</a>.
+</p><h2>Lists</h2><ul><li>First item
+</li><li>Second item
+<ol><li>Nested one
+</li><li>Nested two
+</li></ol></li><li>A finished task
+</li><li>An open task
+</li></ul><h2>Quote and code</h2><p>
+</p><blockquote><p>Simplicity is the ultimate sophistication.
+</p></blockquote><pre class="src-block"><code class="language-js">// Greets one person.
+function greet(name) {
+  return \`Hello, \${name}!\`;
+}
+</code></pre><h2>Table</h2><table><thead><tr><th>Format</th><th>Extension</th></tr></thead><tbody><tr><td>Org-mode</td><td>.org</td></tr></tbody></table>"
+`;
+
+exports[`Plain text > renders its sample 1`] = `
+"<pre class="plain">Plain text sample
+
+Plain text is shown exactly as written. *Stars*, _underscores_, and
+&lt;tags&gt; &amp; ampersands mean nothing here.
+
+    Indented lines keep their indent.
+</pre>"
+`;
+
+exports[`Textile > renders its sample 1`] = `
+"<h1>Textile sample</h1>
+<p>A paragraph with <em>emphasis</em>, <strong>strong text</strong>, <del>deleted text</del>, <code>inline code</code>,<br>
+and a <a href="https://textile-lang.com">link</a>.</p>
+<h2>Lists</h2>
+<ul>
+	<li>First item</li>
+	<li>Second item
+	<ol>
+		<li>Nested one</li>
+		<li>Nested two</li>
+	</ol></li>
+</ul>
+<h2>Quote and code</h2>
+<blockquote>
+<p>Simplicity is the ultimate sophistication.</p>
+</blockquote>
+<pre><code>// Greets one person.
+function greet(name) {
+  return \`Hello, \${name}!\`;
+}</code></pre>
+<h2>Table</h2>
+<table>
+	<tbody><tr>
+		<th>Format </th>
+		<th>Extension </th>
+	</tr>
+	<tr>
+		<td> Textile </td>
+		<td> .textile </td>
+	</tr>
+</tbody></table>"
+`;

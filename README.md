@@ -6,29 +6,48 @@ Markdown-like formats (AsciiDoc, Org-mode, Djot, Textile, plain text).
 Open it and you get a page of text, nothing else. Call up the preview, the
 command palette, settings, themes, and fonts when you need them.
 
-**Status:** in progress. The scaffold is in: the editor, open and save, themes
-and settings applied at start, and start-time measurement. The preview, command
-palette, settings panel, theme editor, and font picker come next.
+**Status:** in progress. You can write and read: the editor with syntax
+highlighting, the rendered view, six formats, and the status line work. The
+command palette, settings panel, theme editor, and font picker come next.
 [`PROMPT.md`](PROMPT.md) is the product brief. Agent instructions are in
 [`AGENTS.md`](AGENTS.md).
 
+## Two modes
+
+- **Edit:** the raw text, exactly as it is in the file. Nothing is rendered;
+  the markup and the code blocks are only colored.
+- **View:** the rendered document, for reading. `Ctrl+E` switches, `Esc` goes
+  back to the editor.
+
+| Format | Extensions |
+|---|---|
+| Markdown (CommonMark and GFM, footnotes, front matter, optional math) | `.md` `.markdown` `.mdown` |
+| AsciiDoc | `.adoc` `.asciidoc` |
+| Org-mode | `.org` |
+| Djot | `.dj` `.djot` |
+| Textile | `.textile` |
+| Plain text | `.txt` and everything else |
+
 ## Goals
 
-- Starts in under 300 ms. Small bundle and binary.
+- Starts fast. Small bundle and binary.
 - No tabs, toolbars, or sidebars. Every action is in a command palette (`Ctrl+K`).
-- Live preview: editor, split, or preview (`Ctrl+E`).
 - Light, dark, sepia, and high-contrast themes, plus a theme editor for your own themes.
-- A font picker for the editor, preview, and UI fonts.
+- A font picker for the editor, view, and UI fonts.
 - macOS, Linux, and Windows, built with Tauri 2.
 
-## Working now
+## Shortcuts
 
-| Action | Shortcut (Cmd on macOS) |
+On macOS, use Cmd instead of Ctrl.
+
+| Action | Shortcut |
 |---|---|
 | New | `Ctrl+N` |
 | Open | `Ctrl+O`, or drop a file on the window |
 | Save | `Ctrl+S` |
 | Save As | `Ctrl+Shift+S` |
+| Switch between edit and view | `Ctrl+E` |
+| Status line (format, words, cursor) | `Ctrl+/` |
 
 Textio reopens the last file at the same cursor position, and asks before
 closing a window with unsaved changes.

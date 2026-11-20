@@ -5,12 +5,20 @@ export interface Settings {
   darkTheme: string;
   /** Empty means the system font. */
   editorFont: string;
+  previewFont: string;
   uiFont: string;
   editorFontSize: number;
   editorLineHeight: number;
   /** Width of the text column, in characters. */
   columnWidth: number;
   wordWrap: boolean;
+  previewFontSize: number;
+  previewLineHeight: number;
+  /** Widest the rendered text gets, in characters. */
+  previewWidth: number;
+  /** Render `$…$` as math in the view. */
+  math: boolean;
+  showFrontMatter: boolean;
 }
 
 export const defaults: Settings = {
@@ -19,14 +27,21 @@ export const defaults: Settings = {
   lightTheme: 'paper',
   darkTheme: 'ink',
   editorFont: '',
+  previewFont: '',
   uiFont: '',
   editorFontSize: 16,
   editorLineHeight: 1.7,
   columnWidth: 72,
   wordWrap: true,
+  previewFontSize: 17,
+  previewLineHeight: 1.7,
+  previewWidth: 68,
+  math: false,
+  showFrontMatter: false,
 };
 
 const isString = (v: unknown) => typeof v === 'string';
+const isBoolean = (v: unknown) => typeof v === 'boolean';
 const inRange = (min: number, max: number) => (v: unknown) =>
   typeof v === 'number' && v >= min && v <= max;
 
@@ -36,11 +51,17 @@ const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
   lightTheme: isString,
   darkTheme: isString,
   editorFont: isString,
+  previewFont: isString,
   uiFont: isString,
   editorFontSize: inRange(8, 72),
   editorLineHeight: inRange(1, 3),
   columnWidth: inRange(20, 400),
-  wordWrap: (v) => typeof v === 'boolean',
+  wordWrap: isBoolean,
+  previewFontSize: inRange(8, 72),
+  previewLineHeight: inRange(1, 3),
+  previewWidth: inRange(20, 400),
+  math: isBoolean,
+  showFrontMatter: isBoolean,
 };
 
 /** Turns whatever was in settings.json into usable settings. A bad or unknown
@@ -70,4 +91,8 @@ export function applySettings(s: Settings, root: HTMLElement = document.document
   root.style.setProperty('--editor-size', `${s.editorFontSize}px`);
   root.style.setProperty('--editor-line-height', String(s.editorLineHeight));
   root.style.setProperty('--column-width', `${s.columnWidth}ch`);
+  root.style.setProperty('--preview-font', font(s.previewFont, 'ui-serif, Georgia, serif'));
+  root.style.setProperty('--preview-size', `${s.previewFontSize}px`);
+  root.style.setProperty('--preview-line-height', String(s.previewLineHeight));
+  root.style.setProperty('--preview-width', `${s.previewWidth}ch`);
 }

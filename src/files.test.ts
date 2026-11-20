@@ -6,6 +6,7 @@ const invoke = vi.fn();
 const setTitle = vi.fn();
 const dialog = { message: vi.fn(), open: vi.fn(), save: vi.fn() };
 const notice = vi.fn();
+const documentChanged = vi.fn();
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ setTitle }) }));
@@ -51,7 +52,7 @@ beforeEach(async () => {
     }
   });
   files = await import('./files');
-  files.initFiles(editor);
+  files.initFiles(editor, documentChanged);
 });
 
 test('the file name is the last part of a Unix or Windows path', () => {
@@ -160,6 +161,18 @@ test('unsaved changes: a failed Save does not go on to discard them', async () =
   dialog.save.mockResolvedValueOnce('/readonly/a.md');
   await files.openFile('/docs/unix.md');
   expect(state.doc.toString()).toBe('hello');
+});
+
+test('the app hears about a new document and a new path, but not a plain save', async () => {
+  expect(documentChanged).toHaveBeenLastCalledWith(null);
+  await files.openFile('/docs/unix.md');
+  expect(documentChanged).toHaveBeenLastCalledWith('/docs/unix.md');
+  type('three');
+  await files.saveFile();
+  expect(documentChanged).toHaveBeenCalledTimes(2);
+  dialog.save.mockResolvedValueOnce('/docs/copy.adoc');
+  await files.saveFile(true);
+  expect(documentChanged).toHaveBeenLastCalledWith('/docs/copy.adoc');
 });
 
 test('a clean document is replaced without asking', async () => {
