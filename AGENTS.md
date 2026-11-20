@@ -28,7 +28,7 @@ The brief is built in seven phases, one branch and PR each:
 | 1 | Scaffold: Tauri, CodeMirror, open and save, settings and theme injected at start, start-time measurement | done |
 | 2 | Edit and view modes, formats, syntax highlighting, status line | done |
 | 3 | Command palette, recent files, all shortcuts, saved settings, Vim keys | done |
-| 4 | Settings migrations and the settings panel (`Ctrl+,`) | not started |
+| 4 | Settings migrations and the settings panel (`Ctrl+,`) | done, except the settings whose features come later (themes, font picker, autosave, focus mode, typewriter scrolling) |
 | 5 | Theme system, built-in themes, theme editor | not started |
 | 6 | Font listing, font picker, font settings | not started |
 | 7 | HTML export, autosave, file watching, focus mode, typewriter scrolling | not started |
@@ -127,10 +127,13 @@ Keep this table up to date when commands change.
   from `src/modes/stream.ts`.
 - **New theme token:** add it to the schema, every built-in theme, the theme
   editor's sample document, and the contrast test if it is a text color.
-- **New setting:** a default and a validator in `src/settings.ts`, a migration
-  if the shape changes (bump `version`), and a row in the settings panel once
-  it exists. Change it with `setSetting()`, which applies and saves it. If it
-  is an action, add it to the command palette too.
+- **New setting:** in `src/settings.ts`, a field, a default, and a validator;
+  in `src/settings-panel.ts`, a row in a section (a test fails without one).
+  If a key is renamed or changes meaning, bump `VERSION` and add a step to
+  `migrations`, with a fixture test. Change settings with `setSetting()`, which
+  applies and saves them and tells the other windows. React to a change in the
+  `onSettingChange` handler in `src/main.ts`. If it is an action, add it to the
+  command palette too.
 - **New action:** add it to the `fixed` list in `src/main.ts`. That puts it in
   the command palette; `keys` gives it a shortcut, which is optional.
 
