@@ -50,6 +50,15 @@ Where the build differs from the brief, on the owner's instruction:
   modification time when the window comes to the front and every two seconds
   while it is in front. That needs no watcher threads, no `notify` crate, and
   no fs plugin, and it survives editors that save by replacing the file.
+- **One button on screen.** A small button in the top right corner switches
+  between edit and view: an eye in the editor, code brackets in the view. It
+  is the only visible control, the owner asked for it, and the `modeButton`
+  setting hides it. Don't add others without an explicit ask.
+- **Ten built-in themes**, not four: Paper, Ink, Sepia, and Contrast, plus
+  Mist, Meadow, Blossom, Night, Forest, and Dusk.
+- **Default fonts are named system fonts**, still not bundled: Menlo in the
+  editor and Charter in the view on macOS, with equivalents for Windows and
+  Linux after them (`systemFonts` in `src/settings.ts`).
 - **Vim keys** are a setting (`vimKeys`, off by default), toggled from the
   command palette. `:w`, `:q`, and `:wq` work.
 
@@ -139,8 +148,12 @@ Keep this table up to date when commands change.
   every format in the registry; add an attack string for the new one. Editor
   highlighting is one more file in `src/modes/`, most easily with `markup()`
   from `src/modes/stream.ts`.
+- **New built-in theme:** a JSON file in `src/themes/`, its id in
+  `builtinThemes` in `src/theme.ts`, and a line in `BUILTIN` in
+  `src-tauri/src/config.rs`. Tests fail if the three disagree, if the theme
+  breaks the schema, or if its text is below 4.5:1 on its background.
 - **New theme token:** add it to `tokens` in `src/theme.ts` (and to
-  `nonTextTokens` if it doesn't color text), to all four themes in
+  `nonTextTokens` if it doesn't color text), to every theme in
   `src/themes/`, and to the theme editor in `src/theme-editor.ts`: a label in
   `groups` and a place in `sample()`. Tests fail for a theme without it, a
   sample that doesn't show it, or text below 4.5:1 on the background.

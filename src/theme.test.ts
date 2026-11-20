@@ -4,9 +4,10 @@ import { builtinThemes, nonTextTokens, pickTheme, tokens, validateTheme, type Th
 import contrastTheme from './themes/contrast.json';
 import ink from './themes/ink.json';
 import paper from './themes/paper.json';
-import sepia from './themes/sepia.json';
 
-const themes = [paper, ink, sepia, contrastTheme] as Theme[];
+// Every theme file in the folder, in the order the app lists them.
+const files = import.meta.glob<Theme>('./themes/*.json', { import: 'default', eager: true });
+const themes = builtinThemes.map((id) => files[`./themes/${id}.json`]!);
 
 test('contrast ratio matches the WCAG reference values', () => {
   expect(contrast('#000000', '#ffffff')).toBeCloseTo(21);
@@ -37,9 +38,16 @@ test('the mode picks the theme, and system follows the OS', () => {
   expect(pickTheme('system', pair, false).id).toBe('paper');
 });
 
-test('the built-in themes are a light, a dark, a sepia, and a high-contrast one', () => {
+test('every theme file is a built-in theme, and each has its own id and name', () => {
+  expect(Object.keys(files).sort()).toEqual(builtinThemes.map((id) => `./themes/${id}.json`).sort());
   expect(themes.map((theme) => theme.id)).toEqual(builtinThemes);
-  expect(themes.map((theme) => theme.type)).toEqual(['light', 'dark', 'light', 'dark']);
+  expect(new Set(themes.map((theme) => theme.name)).size).toBe(themes.length);
+});
+
+test('there are light and dark themes to choose from, starting with the two defaults', () => {
+  expect(themes.slice(0, 4).map((theme) => theme.type)).toEqual(['light', 'dark', 'light', 'dark']);
+  expect(themes.filter((theme) => theme.type === 'light').length).toBeGreaterThanOrEqual(5);
+  expect(themes.filter((theme) => theme.type === 'dark').length).toBeGreaterThanOrEqual(5);
 });
 
 test('the high-contrast theme reaches 7:1 for all text', () => {
