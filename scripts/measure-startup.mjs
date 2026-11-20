@@ -23,10 +23,13 @@ if (!existsSync(binary)) {
 const config = mkdtempSync(join(tmpdir(), 'textio-measure-'));
 const env = { ...process.env, TEXTIO_CONFIG_DIR: config };
 
-function run() {
+function run(attempt = 1) {
   const spawned = Date.now();
   const out = spawnSync(binary, ['--measure-startup'], { env, encoding: 'utf8', timeout: 20000 });
   const match = out.stdout?.match(/startup_ms=(\d+) ready_epoch_ms=(\d+)/);
+  // A window that never gets on screen (a locked display, another app in full
+  // screen) never paints, so it never reports. Try once more before giving up.
+  if (!match && attempt < 2) return run(attempt + 1);
   if (!match) throw new Error(`no measurement in the output: ${out.stdout}${out.stderr}`);
   return { inProcess: Number(match[1]), launch: Number(match[2]) - spawned };
 }
