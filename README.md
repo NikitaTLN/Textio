@@ -28,6 +28,28 @@ keys work. The settings panel, theme editor, and font picker come next.
 | Textile | `.textile` |
 | Plain text | `.txt` and everything else |
 
+## From the terminal
+
+```
+textio                    start Textio
+textio notes.md           open a file in the editor
+textio --view notes.md    open it rendered, for reading
+textio new-idea.md        a file that doesn't exist yet is created when you save
+```
+
+Each file opens in its own window. If the only window is still empty, the file
+opens there. On macOS the command returns at once and hands the file to the
+running app, so there is only ever one Textio in the Dock. You can also drop a
+file on the Dock icon or pick Textio under Open With in Finder.
+
+To get the command on macOS, link it once into a folder on your `PATH`:
+
+```
+ln -s /Applications/Textio.app/Contents/MacOS/textio ~/.local/bin/textio
+```
+
+On Linux and Windows the `textio` binary is the command.
+
 ## Goals
 
 - Starts fast. Small bundle and binary.
