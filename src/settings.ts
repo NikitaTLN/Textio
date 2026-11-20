@@ -33,6 +33,10 @@ export interface Settings {
   indentWithTabs: boolean;
   spellCheck: boolean;
   vimKeys: boolean;
+  /** Dim every paragraph but the one with the cursor. */
+  focusMode: boolean;
+  /** Keep the line with the cursor in the middle of the window. */
+  typewriter: boolean;
 
   /** Widest the rendered text gets, in characters. */
   previewWidth: number;
@@ -42,6 +46,10 @@ export interface Settings {
 
   /** The format id of a document that has no file yet. */
   defaultFormat: string;
+  /** Save a document that has a file a moment after typing stops. */
+  autosave: boolean;
+  /** How long after the last change autosave waits, in seconds. */
+  autosaveDelay: number;
 }
 
 export const defaults: Settings = {
@@ -69,10 +77,14 @@ export const defaults: Settings = {
   indentWithTabs: false,
   spellCheck: true,
   vimKeys: false,
+  focusMode: false,
+  typewriter: false,
   previewWidth: 68,
   math: false,
   showFrontMatter: false,
   defaultFormat: 'markdown',
+  autosave: false,
+  autosaveDelay: 2,
 };
 
 const isString = (v: unknown) => typeof v === 'string';
@@ -107,10 +119,14 @@ export const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
   indentWithTabs: isBoolean,
   spellCheck: isBoolean,
   vimKeys: isBoolean,
+  focusMode: isBoolean,
+  typewriter: isBoolean,
   previewWidth: inRange(20, 400),
   math: isBoolean,
   showFrontMatter: isBoolean,
   defaultFormat: isString,
+  autosave: isBoolean,
+  autosaveDelay: inRange(0.5, 60),
 };
 
 type Raw = Record<string, unknown>;

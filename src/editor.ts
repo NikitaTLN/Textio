@@ -79,6 +79,8 @@ export interface Editor {
   setLanguage(language: Extension): void;
   /** Sets key handling that must win over the editor's own, such as Vim keys. */
   setKeys(keys: Extension): void;
+  /** Sets the writing aids that are turned on: focus mode, typewriter scrolling. */
+  setWriting(aids: Extension): void;
   /** Adds an extension that stays for the rest of the session, such as the search bar. */
   addExtension(extension: Extension): void;
   /** Calls `listener` after every change to the document or the selection. */
@@ -91,6 +93,8 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
   const keysSlot = new Compartment();
   const extraSlot = new Compartment();
   const optionsSlot = new Compartment();
+  const writingSlot = new Compartment();
+  let writing: Extension = [];
   let language: Extension = [];
   let keys: Extension = [];
   const extra: Extension[] = [];
@@ -110,6 +114,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
         optionsSlot.of(configure(options)),
         languageSlot.of(language),
         extraSlot.of(extra),
+        writingSlot.of(writing),
       ],
     });
 
@@ -136,6 +141,10 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
     setKeys(next) {
       keys = next;
       view.dispatch({ effects: keysSlot.reconfigure(next) });
+    },
+    setWriting(next) {
+      writing = next;
+      view.dispatch({ effects: writingSlot.reconfigure(next) });
     },
     addExtension(extension) {
       extra.push(extension);

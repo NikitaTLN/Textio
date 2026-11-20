@@ -4,7 +4,9 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Action } from './actions';
 import { createEditor, type EditorOptions } from './editor';
 import {
+  autosave,
   baseName,
+  checkDisk,
   clearRecent,
   confirmDiscard,
   currentPath,
@@ -41,8 +43,12 @@ applyTheme(theme());
 
 const editorOptions = (): EditorOptions => settings();
 const editor = createEditor(document.getElementById('editor')!, editorOptions());
+let autosaveTimer: number | undefined;
 editor.onUpdate((update) => {
-  if (update.docChanged) markChanged();
+  if (!update.docChanged) return;
+  markChanged();
+  clearTimeout(autosaveTimer);
+  if (settings().autosave) autosaveTimer = window.setTimeout(autosave, settings().autosaveDelay * 1000);
 });
 
 const formatOf = (path: string | null) => formatFor(path, settings().defaultFormat);
@@ -95,6 +101,18 @@ async function find(replace: boolean): Promise<void> {
   (await import('./find')).find(editor, replace);
 }
 
+/** Turns focus mode and typewriter scrolling on or off, as the settings say. */
+async function applyWriting(): Promise<void> {
+  const { focusMode, typewriter } = settings();
+  if (!focusMode && !typewriter) return editor.setWriting([]);
+  const aids = await import('./writing');
+  editor.setWriting([settings().focusMode ? aids.focusMode : [], settings().typewriter ? aids.typewriter : []]);
+}
+
+async function exportHtml(): Promise<void> {
+  await (await import('./export')).exportHtml(source, currentPath());
+}
+
 async function applyVim(): Promise<void> {
   const on = settings().vimKeys;
   const keys = on
@@ -111,6 +129,7 @@ const fixed: Action[] = [
   { title: 'Open…', keys: ['Mod-o'], run: () => openFile() },
   { title: 'Save', keys: ['Mod-s'], run: () => saveFile() },
   { title: 'Save As…', keys: ['Mod-Shift-s'], run: () => saveFile(true) },
+  { title: 'Export as HTML…', run: exportHtml },
   { title: 'New Window', keys: ['Mod-Shift-n'], run: () => invoke('new_window', { request: null }) },
   { title: 'Switch Between Edit and View', keys: ['Mod-e'], run: toggleView },
   { title: 'Find', keys: ['Mod-f'], run: () => find(false) },
@@ -120,6 +139,9 @@ const fixed: Action[] = [
   { title: 'Themes', run: openThemes },
   { title: 'Toggle Status Line', keys: ['Mod-/'], run: () => setSetting('statusLine', !settings().statusLine) },
   { title: 'Toggle Vim Keys', run: () => setSetting('vimKeys', !settings().vimKeys) },
+  { title: 'Toggle Focus Mode', run: () => setSetting('focusMode', !settings().focusMode) },
+  { title: 'Toggle Typewriter Scrolling', run: () => setSetting('typewriter', !settings().typewriter) },
+  { title: 'Toggle Autosave', run: () => setSetting('autosave', !settings().autosave) },
   { title: 'Zoom In', keys: ['Mod-=', 'Mod-Shift-+'], run: () => zoom(0.1) },
   { title: 'Zoom Out', keys: ['Mod--'], run: () => zoom(-0.1) },
   { title: 'Reset Zoom', keys: ['Mod-0'], run: () => setSetting('zoom', 1) },
@@ -207,6 +229,8 @@ onSettingChange((key) => {
   else if (key === 'lightTheme') void loadTheme('light');
   else if (key === 'darkTheme') void loadTheme('dark');
   else if (key === 'vimKeys') void applyVim();
+  else if (key === 'focusMode' || key === 'typewriter') void applyWriting();
+  else if (key === 'autosave' && settings().autosave) void autosave();
   else if (key === 'statusLine') void showStatus();
   else if (key === 'math' || key === 'showFrontMatter') void preview?.refreshView(true);
   else if (key === 'defaultFormat' && currentPath() === null) void setFormat(formatOf(null));
@@ -216,6 +240,11 @@ onSettingChange((key) => {
 systemDark.addEventListener('change', applyMode);
 
 window.addEventListener('blur', () => void saveSession());
+
+// Another program may change the open file. Look when the window comes back,
+// and every two seconds while it is in front; looking is one cheap question.
+window.addEventListener('focus', () => void checkDisk());
+setInterval(() => document.hasFocus() && void checkDisk(), 2000);
 
 void getCurrentWindow().onCloseRequested(async (event) => {
   // Wait for the write: the process may end as soon as the window is gone.
@@ -239,6 +268,7 @@ if (boot.open) {
 editor.view.focus();
 if (boot.notices.length) notice(boot.notices.join(' '));
 if (settings().vimKeys) void applyVim();
+if (settings().focusMode || settings().typewriter) void applyWriting();
 if (settings().statusLine) void showStatus();
 
 if (boot.measure) {

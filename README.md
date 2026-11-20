@@ -6,12 +6,9 @@ Markdown-like formats (AsciiDoc, Org-mode, Djot, Textile, plain text).
 Open it and you get a page of text, nothing else. Call up the preview, the
 command palette, settings, themes, and fonts when you need them.
 
-**Status:** in progress. You can write and read: the editor with syntax
-highlighting, the rendered view, six formats, the command palette, settings,
-themes, the font picker, and Vim keys work. HTML export, autosave, and
-focus mode come next.
-[`PROMPT.md`](PROMPT.md) is the product brief. Agent instructions are in
-[`AGENTS.md`](AGENTS.md).
+**Status:** everything in the first brief is built. [`PROMPT.md`](PROMPT.md) is
+that brief; agent instructions are in [`AGENTS.md`](AGENTS.md). It is built and
+measured on macOS so far; Linux and Windows builds are untested.
 
 ## Two modes
 
@@ -39,9 +36,9 @@ takes effect at once, in every open window, and each section has its own
 |---|---|
 | Appearance | light, dark, or follow the system; which theme each of the two uses; zoom; the status line |
 | Fonts | font, size, line height, and letter spacing for the editor and the view; ligatures; the interface font |
-| Writing | line wrapping, column width, line numbers, current-line highlight, tab width, tabs or spaces, spell check, Vim keys |
+| Writing | line wrapping, column width, line numbers, current-line highlight, tab width, tabs or spaces, spell check, Vim keys, focus mode, typewriter scrolling |
 | View | maximum width, math, front matter |
-| Files | the format of new documents; clear the recent files |
+| Files | the format of new documents; autosave and its delay; clear the recent files |
 | Shortcuts | a list of every shortcut |
 
 They are stored in `settings.json` in the app's config folder
@@ -128,15 +125,29 @@ On macOS, use Cmd instead of Ctrl.
 | Status line (format, words, cursor) | `Ctrl+/` |
 | Zoom in, out, reset | `Ctrl +`, `Ctrl -`, `Ctrl 0` |
 
-Only in the command palette: **Toggle Vim Keys**, **Format: …** to change the
-format of the open document, **Open Recent: …** for the last 10 files, and
-**Clear Recent Files**.
+Only in the command palette: **Export as HTML…**, **Themes**, **Toggle Vim
+Keys**, **Toggle Focus Mode**, **Toggle Typewriter Scrolling**, **Toggle
+Autosave**, **Format: …** to change the format of the open document, **Open
+Recent: …** for the last 10 files, and **Clear Recent Files**.
 
 With Vim keys on, the editor works like Vim's normal, insert, and visual modes,
 and `:w`, `:q`, and `:wq` save and close.
 
 Textio reopens the last file at the same cursor position, and asks before
 closing a window with unsaved changes.
+
+## Writing and files
+
+- **Focus mode** dims every paragraph except the one you are in.
+- **Typewriter scrolling** keeps the line you are typing in the middle of the
+  window.
+- **Autosave** saves a document that already has a file, a moment after you
+  stop typing. It never asks for a name and never writes over a change made by
+  another program.
+- **Changed on disk:** if another program changes the open file, a quiet line
+  offers to reload it. Nothing is reloaded on its own.
+- **Export as HTML** writes the rendered document as one file with the current
+  theme and fonts inside it, so it looks the same anywhere.
 
 ## Develop
 

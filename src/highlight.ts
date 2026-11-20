@@ -62,7 +62,8 @@ export async function highlightCode(root: ParentNode): Promise<void> {
     Array.from(root.querySelectorAll<HTMLElement>('pre code, pre.src'), async (code) => {
       const named = /(?:^|\s)(?:language-|lang-|src-)([\w+#-]+)/.exec(`${code.className} ${code.parentElement?.className ?? ''}`);
       const language = await loadLanguage(named?.[1] ?? code.dataset.lang ?? '');
-      if (!language || !code.isConnected) return;
+      // The block may have been replaced by a newer render while its language loaded.
+      if (!language || !root.contains(code)) return;
       code.innerHTML = sanitize(hljs.highlight(code.textContent ?? '', { language }).value);
       code.classList.add('hljs');
     }),

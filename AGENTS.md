@@ -28,10 +28,10 @@ The brief is built in seven phases, one branch and PR each:
 | 1 | Scaffold: Tauri, CodeMirror, open and save, settings and theme injected at start, start-time measurement | done |
 | 2 | Edit and view modes, formats, syntax highlighting, status line | done |
 | 3 | Command palette, recent files, all shortcuts, saved settings, Vim keys | done |
-| 4 | Settings migrations and the settings panel (`Ctrl+,`) | done, except the settings whose features come in phase 7 (autosave, focus mode, typewriter scrolling) |
+| 4 | Settings migrations and the settings panel (`Ctrl+,`) | done |
 | 5 | Theme system, built-in themes, theme editor | done |
 | 6 | Font listing, font picker, font settings | done |
-| 7 | HTML export, autosave, file watching, focus mode, typewriter scrolling | not started |
+| 7 | HTML export, autosave, the changed-on-disk notice, focus mode, typewriter scrolling | done |
 
 Where the build differs from the brief, on the owner's instruction:
 
@@ -46,6 +46,10 @@ Where the build differs from the brief, on the owner's instruction:
   the rest of the app: a change shows at once and is written to the theme's
   file after a short pause. Revert goes back to the theme as it was when it
   was selected.
+- **No file watcher.** A change on disk is noticed by asking for the file's
+  modification time when the window comes to the front and every two seconds
+  while it is in front. That needs no watcher threads, no `notify` crate, and
+  no fs plugin, and it survives editors that save by replacing the file.
 - **Vim keys** are a setting (`vimKeys`, off by default), toggled from the
   command palette. `:w`, `:q`, and `:wq` work.
 
@@ -90,7 +94,7 @@ Layout:
 | `src/formats/` | One renderer per format for the view, plus `registry.ts` |
 | `src/modes/` | The editor's syntax highlighting, one file per format |
 | `src/themes/` | The built-in themes as JSON files |
-| `src-tauri/` | Rust: start-up, settings and theme loading, the font list, file watching |
+| `src-tauri/` | Rust: start-up, settings and theme loading, the font list, the command line |
 | `scripts/` | The bundle-size and start-time checks |
 | `samples/` | One sample document per format |
 | `dev.html` | The frontend in a plain browser with a fake Rust side |
