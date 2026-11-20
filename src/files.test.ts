@@ -86,7 +86,9 @@ test('saving keeps the line ends the file came with', async () => {
 test('opening a file restores the cursor and remembers it for the next start', async () => {
   await files.openFile('/docs/unix.md', 4);
   expect(state.selection.main.head).toBe(4);
-  expect(invoke).toHaveBeenCalledWith('save_session', { session: { lastFile: '/docs/unix.md', cursor: 4 } });
+  expect(invoke).toHaveBeenCalledWith('save_session', {
+    session: { lastFile: '/docs/unix.md', cursor: 4, recent: ['/docs/unix.md'] },
+  });
 });
 
 test('a new document asks for a path on save, and cancelling saves nothing', async () => {
@@ -173,6 +175,21 @@ test('the app hears about a new document and a new path, but not a plain save', 
   dialog.save.mockResolvedValueOnce('/docs/copy.adoc');
   await files.saveFile(true);
   expect(documentChanged).toHaveBeenLastCalledWith('/docs/copy.adoc');
+});
+
+test('recent files are newest first, without repeats, and at most ten', async () => {
+  await files.openFile('/docs/unix.md');
+  await files.openFile('/docs/windows.md');
+  await files.openFile('/docs/unix.md');
+  expect(files.recentFiles()).toEqual(['/docs/unix.md', '/docs/windows.md']);
+  for (let i = 0; i < 12; i++) {
+    disk[`/docs/${i}.md`] = '';
+    await files.openFile(`/docs/${i}.md`);
+  }
+  expect(files.recentFiles()).toHaveLength(10);
+  expect(files.recentFiles()[0]).toBe('/docs/11.md');
+  files.clearRecent();
+  expect(files.recentFiles()).toEqual([]);
 });
 
 test('a clean document is replaced without asking', async () => {

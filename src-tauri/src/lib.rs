@@ -1,5 +1,6 @@
 mod config;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use tauri::webview::Color;
 use tauri::{AppHandle, State, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -23,7 +24,45 @@ fn write_file(path: String, text: String) -> Result<(), String> {
 
 #[tauri::command(async)]
 fn save_session(app: AppHandle, session: serde_json::Value) -> Result<(), String> {
-    config::save_session(&config::dir(&app), &session).map_err(|err| err.to_string())
+    config::save(&config::dir(&app), "session.json", &session).map_err(|err| err.to_string())
+}
+
+#[tauri::command(async)]
+fn save_settings(app: AppHandle, settings: serde_json::Value) -> Result<(), String> {
+    config::save(&config::dir(&app), "settings.json", &settings).map_err(|err| err.to_string())
+}
+
+#[tauri::command(async)]
+fn new_window(app: AppHandle) -> Result<(), String> {
+    open_window(&app, false, false).map_err(|err| err.to_string())
+}
+
+/// Opens an editor window. The first one reopens the last file; later ones start empty.
+fn open_window(app: &AppHandle, first: bool, measure: bool) -> tauri::Result<()> {
+    static OPENED: AtomicUsize = AtomicUsize::new(1);
+    let label = match first {
+        true => "main".to_owned(),
+        false => format!("main-{}", OPENED.fetch_add(1, Ordering::Relaxed)),
+    };
+    let boot = config::boot(&config::dir(app), measure, first);
+    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::default())
+        .title("Textio")
+        .inner_size(880.0, 720.0)
+        .min_inner_size(320.0, 240.0)
+        .visible(false)
+        .background_color(boot.background(false))
+        .initialization_script(&boot.script)
+        // The window only ever shows the app itself. Links go to the system browser.
+        .on_navigation(|url| matches!(url.host_str(), Some("localhost" | "tauri.localhost")))
+        .build()?;
+    // Only an existing window can say which theme the OS is in. Fix the
+    // background before anything is on screen, then show the window at
+    // once: the page paints into a window that already has its color.
+    if window.theme().is_ok_and(|theme| theme == Theme::Dark) {
+        let _ = window.set_background_color(Some(boot.background(true)));
+    }
+    window.show()?;
+    window.set_focus()
 }
 
 #[tauri::command]
@@ -113,6 +152,8 @@ pub fn run(started: Instant) {
             read_file,
             write_file,
             save_session,
+            save_settings,
+            new_window,
             set_background,
             startup_done
         ]);
@@ -129,28 +170,7 @@ pub fn run(started: Instant) {
             }
         });
     builder
-        .setup(move |app| {
-            let boot = config::boot(&config::dir(app.handle()), measure);
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-                .title("Textio")
-                .inner_size(880.0, 720.0)
-                .min_inner_size(320.0, 240.0)
-                .visible(false)
-                .background_color(boot.background(false))
-                .initialization_script(&boot.script)
-                // The window only ever shows the app itself. Links go to the system browser.
-                .on_navigation(|url| matches!(url.host_str(), Some("localhost" | "tauri.localhost")))
-                .build()?;
-            // Only an existing window can say which theme the OS is in. Fix the
-            // background before anything is on screen, then show the window at
-            // once: the page paints into a window that already has its color.
-            if window.theme().is_ok_and(|theme| theme == Theme::Dark) {
-                let _ = window.set_background_color(Some(boot.background(true)));
-            }
-            window.show()?;
-            window.set_focus()?;
-            Ok(())
-        })
+        .setup(move |app| Ok(open_window(app.handle(), true, measure)?))
         .run(tauri::generate_context!())
         .expect("error while running Textio");
 }

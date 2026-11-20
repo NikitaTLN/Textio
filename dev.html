@@ -17,6 +17,7 @@
         settings: JSON.parse(q.get('settings') ?? 'null'),
         themes: { light: paper, dark: ink },
         session: file ? { lastFile: file, cursor: 0 } : null,
+        restore: true,
         measure: false,
       };
       window.calls = [];
