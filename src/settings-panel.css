@@ -93,6 +93,18 @@
   width: 190px;
 }
 
+.settings .font {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings small {
+  font-size: 11px;
+  text-align: right;
+}
+
 .settings input[type='number'] {
   width: 72px;
 }
