@@ -19,9 +19,8 @@ let draws = 0;
 export const viewing = () => document.body.classList.contains('viewing');
 
 const position = (el: HTMLElement) => el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
-const scrollTo = (el: HTMLElement, at: number) => {
-  el.scrollTop = at * (el.scrollHeight - el.clientHeight);
-};
+// Switching modes lands at the same place at once, even with smooth scrolling on.
+const scrollTo = (el: HTMLElement, at: number) => el.scrollTo({ top: at * (el.scrollHeight - el.clientHeight), behavior: 'instant' });
 
 async function draw(): Promise<void> {
   const turn = ++draws;
@@ -88,5 +87,5 @@ export async function toggleView(from: Source): Promise<void> {
 export async function refreshView(keep = false): Promise<void> {
   if (!viewing()) return;
   await draw();
-  if (!keep) pane!.scrollTop = 0;
+  if (!keep) pane!.scrollTo({ top: 0, behavior: 'instant' });
 }

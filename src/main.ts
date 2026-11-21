@@ -135,6 +135,8 @@ async function applyVim(): Promise<void> {
   if (settings().vimKeys === on) editor.setKeys(keys);
 }
 
+const pad = (by: number) => setSetting('paddingX', Math.min(300, Math.max(0, settings().paddingX + by)));
+
 const zoom = (by: number) => setSetting('zoom', Math.min(3, Math.max(0.5, Math.round((settings().zoom + by) * 10) / 10)));
 
 // Every action in the app. The command palette lists them all.
@@ -159,6 +161,10 @@ const fixed: Action[] = [
   { title: 'Zoom In', keys: ['Mod-=', 'Mod-Shift-+'], run: () => zoom(0.1) },
   { title: 'Zoom Out', keys: ['Mod--'], run: () => zoom(-0.1) },
   { title: 'Reset Zoom', keys: ['Mod-0'], run: () => setSetting('zoom', 1) },
+  { title: 'Increase Padding', run: () => pad(8) },
+  { title: 'Decrease Padding', run: () => pad(-8) },
+  { title: 'Toggle Smooth Cursor', run: () => setSetting('smoothCursor', !settings().smoothCursor) },
+  { title: 'Toggle Smooth Scrolling', run: () => setSetting('smoothScrolling', !settings().smoothScrolling) },
   ...formats.map((f) => ({ title: `Format: ${f.name}`, run: () => setFormat(f) })),
 ];
 
