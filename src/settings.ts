@@ -12,6 +12,10 @@ export interface Settings {
   modeButton: boolean;
   /** Scales the editor and view text. 1 is the size set below. */
   zoom: number;
+  /** Space left and right of the text, in pixels. */
+  paddingX: number;
+  /** Space above the first line, in pixels. */
+  paddingY: number;
 
   /** Empty means the system font. */
   editorFont: string;
@@ -39,6 +43,10 @@ export interface Settings {
   focusMode: boolean;
   /** Keep the line with the cursor in the middle of the window. */
   typewriter: boolean;
+  /** The cursor glides to its new place and fades as it blinks. */
+  smoothCursor: boolean;
+  /** Jumps made with the keyboard scroll there instead of snapping. */
+  smoothScrolling: boolean;
 
   /** Widest the rendered text gets, in characters. */
   previewWidth: number;
@@ -62,6 +70,8 @@ export const defaults: Settings = {
   statusLine: false,
   modeButton: true,
   zoom: 1,
+  paddingX: 24,
+  paddingY: 80,
   editorFont: '',
   editorFontSize: 16,
   editorLineHeight: 1.7,
@@ -82,6 +92,8 @@ export const defaults: Settings = {
   vimKeys: false,
   focusMode: false,
   typewriter: false,
+  smoothCursor: true,
+  smoothScrolling: true,
   previewWidth: 68,
   math: false,
   showFrontMatter: false,
@@ -105,6 +117,8 @@ export const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
   statusLine: isBoolean,
   modeButton: isBoolean,
   zoom: inRange(0.5, 3),
+  paddingX: inRange(0, 300),
+  paddingY: inRange(0, 400),
   editorFont: isString,
   editorFontSize: inRange(8, 72),
   editorLineHeight: inRange(1, 3),
@@ -125,6 +139,8 @@ export const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
   vimKeys: isBoolean,
   focusMode: isBoolean,
   typewriter: isBoolean,
+  smoothCursor: isBoolean,
+  smoothScrolling: isBoolean,
   previewWidth: inRange(20, 400),
   math: isBoolean,
   showFrontMatter: isBoolean,
@@ -203,6 +219,11 @@ export function applySettings(s: Settings, root: HTMLElement = document.document
   set('--preview-line-height', String(s.previewLineHeight));
   set('--preview-letter-spacing', `${s.previewLetterSpacing}px`);
   set('--preview-width', `${s.previewWidth}ch`);
+  set('--pad-x', `${s.paddingX}px`);
+  set('--pad-y', `${s.paddingY}px`);
+  set('--cursor-move', s.smoothCursor ? '90ms' : '0ms');
+  set('--cursor-blink', s.smoothCursor ? 'ease-in-out' : 'steps(1)');
+  set('--scroll-behavior', s.smoothScrolling ? 'smooth' : 'auto');
 }
 
 let current: Settings = defaults;

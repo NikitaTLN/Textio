@@ -44,9 +44,9 @@ takes effect at once, in every open window, and each section has its own
 
 | Section | What you can set |
 |---|---|
-| Appearance | light, dark, or follow the system; which theme each of the two uses; zoom; the status line |
+| Appearance | light, dark, or follow the system; which theme each of the two uses; zoom; padding at the sides and the top; the status line; the corner button |
 | Fonts | font, size, line height, and letter spacing for the editor and the view; ligatures; the interface font |
-| Writing | line wrapping, column width, line numbers, current-line highlight, tab width, tabs or spaces, spell check, Vim keys, focus mode, typewriter scrolling |
+| Writing | line wrapping, column width, line numbers, current-line highlight, tab width, tabs or spaces, spell check, smooth cursor, smooth scrolling, Vim keys, focus mode, typewriter scrolling |
 | View | maximum width, math, front matter |
 | Files | the format of new documents; autosave and its delay; clear the recent files |
 | Shortcuts | a list of every shortcut |
@@ -152,8 +152,9 @@ On macOS, use Cmd instead of Ctrl.
 | Status line (format, words, cursor) | `Ctrl+/` |
 | Zoom in, out, reset | `Ctrl +`, `Ctrl -`, `Ctrl 0` |
 
-Only in the command palette: **Export as HTML…**, **Themes**, **Toggle Vim
-Keys**, **Toggle Focus Mode**, **Toggle Typewriter Scrolling**, **Toggle
+Only in the command palette: **Export as HTML…**, **Themes**, **Increase
+Padding**, **Decrease Padding**, **Toggle Smooth Cursor**, **Toggle Smooth
+Scrolling**, **Toggle Vim Keys**, **Toggle Focus Mode**, **Toggle Typewriter Scrolling**, **Toggle
 Autosave**, **Format: …** to change the format of the open document, **Open
 Recent: …** for the last 10 files, and **Clear Recent Files**.
 
@@ -165,6 +166,12 @@ closing a window with unsaved changes.
 
 ## Writing and files
 
+- **Smooth motion**, on by default: the cursor glides to its new place and
+  fades as it blinks, and a jump made with the keyboard scrolls there instead
+  of snapping. Each can be turned off, and both stay off when the system is
+  set to reduce motion.
+- **Padding:** the space at the sides and above the text is yours to set, in
+  Settings or with **Increase Padding** and **Decrease Padding** in the palette.
 - **Focus mode** dims every paragraph except the one you are in.
 - **Typewriter scrolling** keeps the line you are typing in the middle of the
   window.

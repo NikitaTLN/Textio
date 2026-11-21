@@ -46,6 +46,15 @@ body {
   cursor: pointer;
 }
 
+/* The OS setting for less motion wins over the app's own. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    --cursor-move: 0ms !important;
+    --cursor-blink: steps(1) !important;
+    --scroll-behavior: auto !important;
+  }
+}
+
 #mode {
   position: fixed;
   top: 10px;

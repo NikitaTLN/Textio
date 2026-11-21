@@ -11,20 +11,28 @@ const look = EditorView.theme({
     fontSize: 'var(--editor-size)',
     lineHeight: 'var(--editor-line-height)',
     letterSpacing: 'var(--editor-letter-spacing)',
+    scrollBehavior: 'var(--scroll-behavior)',
     fontVariantLigatures: 'var(--editor-ligatures)',
   },
   '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--selection) 40%, transparent)' },
   '.cm-gutters': { border: 'none', backgroundColor: 'transparent', color: 'var(--text-muted)', opacity: '0.7' },
   '.cm-activeLineGutter': { backgroundColor: 'transparent' },
   '.cm-content': {
-    maxWidth: 'calc(var(--column-width) + 48px)',
+    maxWidth: 'calc(var(--column-width) + 2 * var(--pad-x))',
     margin: '0 auto',
-    padding: '12vh 0 40vh',
+    padding: 'var(--pad-y) 0 40vh',
     caretColor: 'var(--cursor)',
   },
   // The side margin is on the lines, not the content, so a selection stays inside the column.
-  '.cm-line': { padding: '0 24px' },
-  '.cm-cursor': { borderLeft: '2px solid var(--cursor)' },
+  '.cm-line': { padding: '0 var(--pad-x)' },
+  // With smooth motion on, the cursor glides to its new place and fades as it
+  // blinks, and the text scrolls instead of jumping. The variables are zero,
+  // `steps(1)`, and `auto` when it is off.
+  '.cm-cursor': {
+    borderLeft: '2px solid var(--cursor)',
+    transition: 'left var(--cursor-move) ease-out, top var(--cursor-move) ease-out',
+  },
+  '&.cm-focused > .cm-scroller > .cm-cursorLayer': { animationTimingFunction: 'var(--cursor-blink) !important' },
   // The block cursor of Vim's normal mode.
   '.cm-fat-cursor': { background: 'var(--cursor) !important', color: 'var(--background) !important' },
   '&:not(.cm-focused) .cm-fat-cursor': { background: 'none !important', outline: '1px solid var(--cursor) !important', color: 'transparent !important' },
@@ -123,6 +131,9 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
     view,
     setDoc(doc, cursor = 0) {
       view.setState(state(doc));
+      // A newly opened document appears at its place; it doesn't scroll there.
+      view.scrollDOM.style.scrollBehavior = 'auto';
+      setTimeout(() => (view.scrollDOM.style.scrollBehavior = ''), 150);
       // Clamp here, not before: the document is shorter than `doc` when it had CRLF line ends.
       const anchor = Math.min(cursor, view.state.doc.length);
       view.dispatch({

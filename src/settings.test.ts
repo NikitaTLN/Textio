@@ -113,6 +113,24 @@ test('with no font chosen, the editor and the view get pleasant system fonts, an
   vi.unstubAllGlobals();
 });
 
+test('padding and smooth motion reach the page as CSS variables', () => {
+  const style = page();
+  initSettings(null, vi.fn());
+  expect(style.setProperty).toHaveBeenCalledWith('--pad-x', '24px');
+  expect(style.setProperty).toHaveBeenCalledWith('--pad-y', '80px');
+  expect(style.setProperty).toHaveBeenCalledWith('--cursor-move', '90ms');
+  expect(style.setProperty).toHaveBeenCalledWith('--cursor-blink', 'ease-in-out');
+  expect(style.setProperty).toHaveBeenCalledWith('--scroll-behavior', 'smooth');
+
+  initSettings({ version: 1, paddingX: 96, paddingY: 0, smoothCursor: false, smoothScrolling: false }, vi.fn());
+  expect(style.setProperty).toHaveBeenCalledWith('--pad-x', '96px');
+  expect(style.setProperty).toHaveBeenCalledWith('--pad-y', '0px');
+  expect(style.setProperty).toHaveBeenCalledWith('--cursor-move', '0ms');
+  expect(style.setProperty).toHaveBeenCalledWith('--cursor-blink', 'steps(1)');
+  expect(style.setProperty).toHaveBeenCalledWith('--scroll-behavior', 'auto');
+  vi.unstubAllGlobals();
+});
+
 test('resetting a section only touches its own settings', () => {
   page();
   const save = vi.fn();
