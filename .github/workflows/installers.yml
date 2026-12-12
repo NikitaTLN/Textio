@@ -49,6 +49,13 @@ jobs:
         env:
           APPLE_SIGNING_IDENTITY: '-' # Ad hoc, without notarization
       - run: pnpm size
+      - name: Measure warm starts on Windows
+        if: runner.os == 'Windows'
+        # A hosted runner may have no interactive desktop. Keep the installer
+        # available for timing on a physical machine in that case.
+        continue-on-error: true
+        timeout-minutes: 2
+        run: pnpm measure
       - name: Stage installer and check binary size
         shell: bash
         working-directory: src-tauri/target/release
