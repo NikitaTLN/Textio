@@ -2,6 +2,7 @@ import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers, type ViewUpdate } from '@codemirror/view';
 import { indentUnit } from '@codemirror/language';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { onSettingChange, settings, type Settings } from './settings';
 
 const look = EditorView.theme({
   '&': { height: '100%', color: 'var(--text)', backgroundColor: 'transparent' },
@@ -11,27 +12,27 @@ const look = EditorView.theme({
     fontSize: 'var(--editor-size)',
     lineHeight: 'var(--editor-line-height)',
     letterSpacing: 'var(--editor-letter-spacing)',
-    scrollBehavior: 'var(--scroll-behavior)',
     fontVariantLigatures: 'var(--editor-ligatures)',
   },
   '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--selection) 40%, transparent)' },
-  '.cm-gutters': { border: 'none', backgroundColor: 'transparent', color: 'var(--text-muted)', opacity: '0.7' },
+  '.cm-gutters': { border: 'none', backgroundColor: 'var(--background)', color: 'var(--text-muted)' },
+  '.cm-lineNumbers .cm-gutterElement': {
+    padding: '0 12px 0 4px',
+    fontSize: '0.875em',
+    fontVariantNumeric: 'tabular-nums',
+    lineHeight: 'calc(var(--editor-size) * var(--editor-line-height))',
+  },
   '.cm-activeLineGutter': { backgroundColor: 'transparent' },
   '.cm-content': {
-    maxWidth: 'calc(var(--column-width) + 2 * var(--pad-x))',
+    maxWidth: 'var(--column-width)',
     margin: '0 auto',
-    padding: 'var(--pad-y) 0 40vh',
+    padding: 'min(var(--pad-y), 50vh) 0 40vh',
     caretColor: 'var(--cursor)',
   },
-  // The side margin is on the lines, not the content, so a selection stays inside the column.
-  '.cm-line': { padding: '0 var(--pad-x)' },
-  // With smooth motion on, the cursor glides to its new place and fades as it
-  // blinks, and the text scrolls instead of jumping. The variables are zero,
-  // `steps(1)`, and `auto` when it is off.
-  '.cm-cursor': {
-    borderLeft: '2px solid var(--cursor)',
-    transition: 'left var(--cursor-move) ease-out, top var(--cursor-move) ease-out',
-  },
+  '.cm-content:not(.cm-lineWrapping)': { minWidth: 'max-content' },
+  '.cm-line': { padding: '0' },
+  '.cm-content:not(.cm-lineWrapping) .cm-line': { paddingRight: '8px' },
+  '.cm-cursor': { borderLeft: '2px solid var(--cursor)', marginLeft: '0' },
   '&.cm-focused > .cm-scroller > .cm-cursorLayer': { animationTimingFunction: 'var(--cursor-blink) !important' },
   // The block cursor of Vim's normal mode.
   '.cm-fat-cursor': { background: 'var(--cursor) !important', color: 'var(--background) !important' },
@@ -43,11 +44,55 @@ const look = EditorView.theme({
   '.cm-panel input, .cm-panel button': { font: 'inherit', color: 'inherit' },
   '.cm-textfield': { border: '1px solid var(--border)', borderRadius: '4px', backgroundColor: 'var(--background)' },
   '.cm-button': { border: '1px solid var(--border)', borderRadius: '4px', backgroundImage: 'none', backgroundColor: 'var(--background)' },
-  '.cm-searchMatch': { backgroundColor: 'color-mix(in srgb, var(--accent) 25%, transparent)' },
-  '.cm-searchMatch-selected': { backgroundColor: 'color-mix(in srgb, var(--accent) 55%, transparent)' },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground':
     { backgroundColor: 'var(--selection)' },
 });
+
+// CodeMirror writes its cursor coordinates during the measure cycle. Read
+// only those inline values before and after the write, never force layout.
+function motion(): Extension {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let animation: Animation | undefined;
+  const stop = () => {
+    animation?.cancel();
+    animation = undefined;
+  };
+  const glide = {
+    read(view: EditorView) {
+      const caret = view.scrollDOM.querySelector<HTMLElement>('.cm-cursor.cm-cursor-primary');
+      return caret && { caret, x: parseFloat(caret.style.left), y: parseFloat(caret.style.top) };
+    },
+    write(previous: { caret: HTMLElement; x: number; y: number } | null) {
+      if (!previous || !previous.caret.isConnected) return;
+      const { caret, x, y } = previous;
+      const dx = x - parseFloat(caret.style.left);
+      const dy = y - parseFloat(caret.style.top);
+      if ((!dx && !dy) || Math.abs(dx) > 48 || Math.abs(dy) > 40) return;
+      animation = caret.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+        { duration: 48, easing: 'ease-out' },
+      );
+    },
+  };
+  return [
+    EditorView.updateListener.of((update) => {
+      if (!update.selectionSet && !update.docChanged) return;
+      stop();
+      const { view, startState, state } = update;
+      const distance = Math.abs(state.selection.main.head - startState.selection.main.head);
+      // CodeMirror must be able to scroll and remeasure a virtualized
+      // destination synchronously. Smooth only nearby, rendered moves.
+      const nearby = !update.viewportMoved && distance > 0 && distance <= 256;
+      const behavior = nearby ? 'var(--scroll-behavior)' : 'auto';
+      if (view.scrollDOM.style.scrollBehavior !== behavior) view.scrollDOM.style.scrollBehavior = behavior;
+      if (!nearby || !settings().smoothCursor || reduced.matches || !view.hasFocus ||
+          !state.selection.main.empty || !startState.selection.main.empty ||
+          update.transactions.some((tr) => tr.isUserEvent('select.pointer'))) return;
+      view.requestMeasure(glide);
+    }),
+    EditorView.domEventObservers({ scroll: stop, blur: stop }),
+  ];
+}
 
 /** The settings the editor itself acts on. */
 export interface EditorOptions {
@@ -59,11 +104,13 @@ export interface EditorOptions {
   spellCheck: boolean;
 }
 
-// With line numbers, the numbers and the text are centered together.
+// Include the left inset in the sticky gutter so horizontal scrolling
+// can't expose text beside the numbers.
 const numbers = [
   lineNumbers(),
   EditorView.theme({
-    '.cm-gutters': { marginLeft: 'auto' },
+    '.cm-scroller': { '--scroll-start': '0px' },
+    '.cm-gutters': { marginLeft: 'auto', paddingLeft: 'var(--inset)' },
     '.cm-content': { marginLeft: '0 !important' },
   }),
 ];
@@ -75,6 +122,11 @@ const configure = (o: EditorOptions): Extension => [
   EditorState.tabSize.of(o.tabSize),
   indentUnit.of(o.indentWithTabs ? '\t' : ' '.repeat(o.tabSize)),
   EditorView.contentAttributes.of({ spellcheck: String(o.spellCheck) }),
+];
+
+const layoutKeys: readonly (keyof Settings)[] = [
+  'paddingX', 'paddingY', 'modeButton', 'columnWidth', 'wordWrap', 'lineNumbers', 'zoom',
+  'editorFont', 'editorFontSize', 'editorLineHeight', 'editorLetterSpacing', 'ligatures',
 ];
 
 export interface Editor {
@@ -102,6 +154,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
   const extraSlot = new Compartment();
   const optionsSlot = new Compartment();
   const writingSlot = new Compartment();
+  const movement = motion();
   let writing: Extension = [];
   let language: Extension = [];
   let keys: Extension = [];
@@ -114,6 +167,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
         keysSlot.of(keys),
         history(),
         drawSelection(),
+        movement,
         keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged || update.selectionSet) for (const listener of listeners) listener(update);
@@ -127,19 +181,25 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
     });
 
   const view = new EditorView({ state: state(''), parent });
+  // Redraw both layers when glyphs move without resizing the editor. A
+  // measure request alone misses e.g. letter spacing and a fixed column.
+  onSettingChange((key) => {
+    if (!layoutKeys.includes(key)) return;
+    const { selection } = view.state;
+    const { from, to } = view.viewport;
+    view.dispatch({ selection, scrollIntoView: selection.main.head >= from && selection.main.head <= to });
+  });
   return {
     view,
     setDoc(doc, cursor = 0) {
       view.setState(state(doc));
-      // A newly opened document appears at its place; it doesn't scroll there.
-      view.scrollDOM.style.scrollBehavior = 'auto';
-      setTimeout(() => (view.scrollDOM.style.scrollBehavior = ''), 150);
       // Clamp here, not before: the document is shorter than `doc` when it had CRLF line ends.
       const anchor = Math.min(cursor, view.state.doc.length);
       view.dispatch({
         selection: { anchor },
         effects: EditorView.scrollIntoView(anchor, { y: 'center' }),
       });
+      view.scrollDOM.style.scrollBehavior = 'auto';
     },
     setOptions(next) {
       options = next;

@@ -1,6 +1,6 @@
 /** The newest shape of settings.json. Bump it, and add a step to `migrations`,
     whenever a key is renamed or changes meaning. */
-export const VERSION = 1;
+export const VERSION = 2;
 
 export interface Settings {
   version: number;
@@ -31,7 +31,7 @@ export interface Settings {
   uiFont: string;
 
   wordWrap: boolean;
-  /** Width of the text column, in characters. */
+  /** Maximum characters per line, or zero to fill the window. */
   columnWidth: number;
   lineNumbers: boolean;
   highlightLine: boolean;
@@ -45,10 +45,10 @@ export interface Settings {
   typewriter: boolean;
   /** The cursor glides to its new place and fades as it blinks. */
   smoothCursor: boolean;
-  /** Jumps made with the keyboard scroll there instead of snapping. */
+  /** Smooth scrolling for short keyboard moves. */
   smoothScrolling: boolean;
 
-  /** Widest the rendered text gets, in characters. */
+  /** Maximum reading width in characters, or zero to fill the window. */
   previewWidth: number;
   /** Render `$…$` as math in the view. */
   math: boolean;
@@ -71,7 +71,7 @@ export const defaults: Settings = {
   modeButton: true,
   zoom: 1,
   paddingX: 24,
-  paddingY: 80,
+  paddingY: 32,
   editorFont: '',
   editorFontSize: 16,
   editorLineHeight: 1.7,
@@ -83,7 +83,7 @@ export const defaults: Settings = {
   previewLetterSpacing: 0,
   uiFont: '',
   wordWrap: true,
-  columnWidth: 72,
+  columnWidth: 0,
   lineNumbers: false,
   highlightLine: false,
   tabSize: 4,
@@ -94,7 +94,7 @@ export const defaults: Settings = {
   typewriter: false,
   smoothCursor: true,
   smoothScrolling: true,
-  previewWidth: 68,
+  previewWidth: 0,
   math: false,
   showFrontMatter: false,
   defaultFormat: 'markdown',
@@ -107,6 +107,7 @@ const isBoolean = (v: unknown) => typeof v === 'boolean';
 const inRange = (min: number, max: number) => (v: unknown) =>
   typeof v === 'number' && v >= min && v <= max;
 const isWhole = (min: number, max: number) => (v: unknown) => inRange(min, max)(v) && Number.isInteger(v);
+const isWidth = (v: unknown) => v === 0 || inRange(20, 400)(v);
 
 /** What each setting accepts. The settings panel shows the same limits. */
 export const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
@@ -130,7 +131,7 @@ export const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
   previewLetterSpacing: inRange(-2, 10),
   uiFont: isString,
   wordWrap: isBoolean,
-  columnWidth: inRange(20, 400),
+  columnWidth: isWidth,
   lineNumbers: isBoolean,
   highlightLine: isBoolean,
   tabSize: isWhole(1, 8),
@@ -141,7 +142,7 @@ export const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
   typewriter: isBoolean,
   smoothCursor: isBoolean,
   smoothScrolling: isBoolean,
-  previewWidth: inRange(20, 400),
+  previewWidth: isWidth,
   math: isBoolean,
   showFrontMatter: isBoolean,
   defaultFormat: isString,
@@ -160,6 +161,12 @@ const migrations: ((old: Raw) => Raw)[] = [
     ...(fontSize !== undefined && { editorFontSize: fontSize }),
     ...(lineHeight !== undefined && { editorLineHeight: lineHeight }),
     ...(font !== undefined && { editorFont: font }),
+  }),
+  // 1 → 2: old files include both defaults even when only one width was chosen.
+  (old) => ({
+    ...old,
+    ...(old.columnWidth === 72 && { columnWidth: 0 }),
+    ...(old.previewWidth === 68 && { previewWidth: 0 }),
   }),
 ];
 
@@ -213,15 +220,14 @@ export function applySettings(s: Settings, root: HTMLElement = document.document
   set('--editor-line-height', String(s.editorLineHeight));
   set('--editor-letter-spacing', `${s.editorLetterSpacing}px`);
   set('--editor-ligatures', s.ligatures ? 'normal' : 'none');
-  set('--column-width', `${s.columnWidth}ch`);
+  set('--column-width', s.columnWidth ? `${s.columnWidth}ch` : 'none');
   set('--preview-font', font(s.previewFont, systemFonts.view));
   set('--preview-size', `${s.previewFontSize * s.zoom}px`);
   set('--preview-line-height', String(s.previewLineHeight));
   set('--preview-letter-spacing', `${s.previewLetterSpacing}px`);
-  set('--preview-width', `${s.previewWidth}ch`);
+  set('--preview-width', s.previewWidth ? `${s.previewWidth}ch` : 'none');
   set('--pad-x', `${s.paddingX}px`);
   set('--pad-y', `${s.paddingY}px`);
-  set('--cursor-move', s.smoothCursor ? '90ms' : '0ms');
   set('--cursor-blink', s.smoothCursor ? 'ease-in-out' : 'steps(1)');
   set('--scroll-behavior', s.smoothScrolling ? 'smooth' : 'auto');
 }

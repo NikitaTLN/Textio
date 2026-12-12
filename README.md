@@ -166,12 +166,19 @@ closing a window with unsaved changes.
 
 ## Writing and files
 
-- **Smooth motion**, on by default: the cursor glides to its new place and
-  fades as it blinks, and a jump made with the keyboard scrolls there instead
-  of snapping. Each can be turned off, and both stay off when the system is
-  set to reduce motion.
-- **Padding:** the space at the sides and above the text is yours to set, in
-  Settings or with **Increase Padding** and **Decrease Padding** in the palette.
+- **Page width** follows the window in both modes. For a centered column,
+  choose a limit of 20–400 characters in Settings → Writing or Settings → View.
+  The two limits are independent. In `settings.json`, zero means full width.
+  On upgrade, the old 72-character editor and 68-character view defaults
+  become full width. Other limits stay as they were.
+- **Padding** in Settings → Appearance sets the side and top insets in pixels.
+  **Increase Padding** and **Decrease Padding** in the palette adjust the sides.
+  Small windows keep room for text. The corner button and line numbers have
+  their own space, even with zero padding.
+- **Smooth motion** lets the cursor glide between nearby positions and fade
+  as it blinks. Short keyboard moves scroll smoothly. Long jumps go straight
+  to the destination. Both motion settings are on by default and respect the
+  system's reduced motion preference.
 - **Focus mode** dims every paragraph except the one you are in.
 - **Typewriter scrolling** keeps the line you are typing in the middle of the
   window.
