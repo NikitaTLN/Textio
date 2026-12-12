@@ -25,9 +25,9 @@ const frontMatter: MarkdownConfig = {
 
 // Lezer parses a whole paragraph on every edit. For long stretches of prose
 // without inline markup, avoid trying every inline rule on every character.
-// Stop at the start of any line with a potential inline token, including
-// GFM email/URL triggers and Markdown's two-space hard break.
-const inlineMarker = /[\\&`<*_!~[\]@:]|www\.|  \n/g;
+// Resume at the start of the line, so [ also catches images, @ catches
+// mailto: and xmpp: addresses, and :// catches both HTTP schemes.
+const inlineMarker = /[\\&`<*_~[\]@]|www\.|:\/\/|  \n/g;
 const prose: MarkdownConfig = {
   parseInline: [{
     name: 'Prose',

@@ -268,7 +268,7 @@ pub fn run(started: Instant) {
         return;
     }
     let cli::Cli { open, measure, await_open } = cli;
-    let config_dir = std::env::var_os("TEXTIO_CONFIG_DIR");
+    let config_dir = config::dir_override();
     let measurement_dir = if measure && config_dir.is_none() {
         let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
         let dir = std::env::temp_dir().join(format!("textio-measure-{}-{timestamp}", std::process::id()));
@@ -278,7 +278,7 @@ pub fn run(started: Instant) {
         None
     };
     let mut context = tauri::generate_context!();
-    if let Some(dir) = config_dir.map(std::path::PathBuf::from).or_else(|| measurement_dir.clone()) {
+    if let Some(dir) = config_dir.or_else(|| measurement_dir.clone()) {
         // The window-state plugin resolves its path through Tauri before our setup runs.
         let dir = std::path::absolute(dir).expect("could not resolve the Textio config directory");
         context.config_mut().app.app_directories_override = Some(AppDirectoriesOverride::Directories(

@@ -25,13 +25,18 @@ const BUILTIN: [(&str, &str); 16] = [
     ("vscode-dark", include_str!("../../src/themes/vscode-dark.json")),
 ];
 
-/// Where settings.json, session.json, and themes/ live. `TEXTIO_CONFIG_DIR`
-/// overrides it, so tests and measurements can run against a clean folder.
+fn nonempty_dir(value: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    value.filter(|dir| !dir.is_empty()).map(PathBuf::from)
+}
+
+/// An empty override should still let benchmarks use a private directory.
+pub fn dir_override() -> Option<PathBuf> {
+    nonempty_dir(std::env::var_os("TEXTIO_CONFIG_DIR"))
+}
+
+/// Where settings.json, session.json, and themes/ live.
 pub fn dir(app: &AppHandle) -> PathBuf {
-    match std::env::var_os("TEXTIO_CONFIG_DIR") {
-        Some(dir) => dir.into(),
-        None => app.path().app_config_dir().unwrap_or_default(),
-    }
+    dir_override().unwrap_or_else(|| app.path().app_config_dir().unwrap_or_default())
 }
 
 /// A JSON file as a value. A missing or broken file gives `Null`; a broken one is logged.
@@ -183,6 +188,15 @@ pub fn parse_hex(color: &str) -> Option<(u8, u8, u8)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_config_override_is_unset() {
+        assert_eq!(nonempty_dir(None), None);
+        assert_eq!(nonempty_dir(Some("".into())), None);
+        for dir in ["relative/path", " config ", " "] {
+            assert_eq!(nonempty_dir(Some(dir.into())), Some(PathBuf::from(dir)));
+        }
+    }
 
     /// A fresh, empty folder for one test.
     fn temp(name: &str) -> PathBuf {
