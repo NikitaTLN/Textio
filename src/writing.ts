@@ -1,38 +1,55 @@
-import { EditorState, type Extension, type Line, type Range, type Text } from '@codemirror/state';
+import { EditorState, type Extension, type Line, type Range, type Text, type TextIterator } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 
 const dim = Decoration.line({ class: 'cm-dim' });
 
 // A CodeMirror document is immutable. Scrolling and selection changes can
 // extend the same run of lines, but edits always start with a fresh lookup.
-const paragraphs = new WeakMap<Text, { first: Line; last: Line; startKnown: boolean; endKnown: boolean }>();
+type Boundary = { line: Line; known: boolean; cursor?: TextIterator };
+const paragraphs = new WeakMap<Text, { first: Boundary; last: Boundary }>();
+const nonBlank = /\S/;
+
+// Keep each iterator at the edge it reached. Skip the separator before each
+// new line. An empty line yields another break or EOF.
+function extend(doc: Text, boundary: Boundary, target: number, dir: 1 | -1): Line {
+  let edge = dir > 0 ? boundary.line.to : boundary.line.from;
+  if (boundary.known || (dir > 0 ? edge >= target : edge <= target)) return boundary.line;
+  let skip = 1;
+  if (!boundary.cursor) {
+    boundary.cursor = doc.iter(dir);
+    skip += dir > 0 ? edge : doc.length - edge;
+  }
+  do {
+    const text = boundary.cursor.next(skip).value;
+    if (!nonBlank.test(text)) {
+      boundary.known = true;
+      break;
+    }
+    edge += dir * (text.length + 1);
+    skip = 1;
+  } while (dir > 0 ? edge < target : edge > target);
+  boundary.line = doc.lineAt(edge);
+  return boundary.line;
+}
 
 /** Only follow the paragraph as far as the viewport. The cursor may be
     outside it, so check the lines between the cursor and the viewport too. */
 export function paragraphAt(state: EditorState, pos: number, viewport = { from: 0, to: state.doc.length }): [from: number, to: number] {
   const doc = state.doc;
   let run = paragraphs.get(doc);
-  if (!run || pos < run.first.from || pos > run.last.to) {
+  if (!run || pos < run.first.line.from || pos > run.last.line.to) {
     const line = doc.lineAt(pos);
-    const blank = !/\S/.test(line.text);
-    run = { first: line, last: line, startKnown: blank, endKnown: blank };
+    const known = !nonBlank.test(line.text);
+    run = { first: { line, known }, last: { line, known } };
     paragraphs.set(doc, run);
   }
-  while (!run.startKnown && run.first.from > viewport.from) {
-    const prev = doc.line(run.first.number - 1);
-    if (/\S/.test(prev.text)) run.first = prev;
-    else run.startKnown = true;
-  }
-  while (!run.endKnown && run.last.to < viewport.to) {
-    const next = doc.line(run.last.number + 1);
-    if (/\S/.test(next.text)) run.last = next;
-    else run.endKnown = true;
-  }
+  const first = extend(doc, run.first, viewport.from, -1);
+  const last = extend(doc, run.last, viewport.to, 1);
   const from = Math.min(pos, viewport.from);
   const to = Math.max(pos, viewport.to);
   return [
-    run.first.to < from ? doc.lineAt(from).from : run.first.from,
-    run.last.from > to ? doc.lineAt(to).to : run.last.to,
+    first.to < from ? doc.lineAt(from).from : first.from,
+    last.from > to ? doc.lineAt(to).to : last.to,
   ];
 }
 
