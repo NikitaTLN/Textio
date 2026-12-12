@@ -10,8 +10,11 @@ and settings a shortcut away.
 
 | Platform | Download | Installation |
 |---|---|---|
-| Windows x64 | [Download the EXE](https://nikitatln.github.io/Textio/downloads/Textio-Windows-x64-Setup.exe) | Run the installer and follow the prompts. The installer is unsigned, so Windows may show an unknown-publisher or SmartScreen warning. |
+| Windows x64 (Experimental) | [Download the EXE](https://nikitatln.github.io/Textio/downloads/Textio-Windows-x64-Setup.exe) | Run the installer and follow the prompts. The installer is unsigned, so Windows may show an unknown-publisher or SmartScreen warning. |
 | macOS (Apple silicon) | [Download the DMG](https://nikitatln.github.io/Textio/downloads/Textio-macOS-arm64.dmg) | Open the disk image, drag **Textio** to **Applications**, and launch it from there. The app is ad hoc signed and unnotarized, so Gatekeeper may block the first launch. |
+
+On a hosted Windows runner, median warm startup was 1,302.5 ms, missing the
+300 ms goal. The 300 ms target still applies to future releases.
 
 To verify a download, run the command for your platform in the download folder
 and compare its result with the matching line in

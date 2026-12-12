@@ -105,6 +105,9 @@
       margin-top: .22rem;
       letter-spacing: 0;
     }
+    .downloads .windows { flex: 1 1 min-content; max-width: max-content }
+    .downloads .windows svg:first-child { flex-shrink: 0 }
+    .downloads .experimental { color: #ffe2a8; font-weight: 600; margin-right: .25em }
     .downloads .arrow { width: 1rem; margin-left: .45rem; color: #a9d2ec; fill: none; stroke: currentColor; stroke-width: 1.6 }
     .help {
       margin-top: 1.15rem;
@@ -299,9 +302,9 @@
       <h1>A quiet place<br><em>to write.</em></h1>
       <p class="lede">Textio is a lightweight Markdown editor. Pick up where you left off and switch from writing to reading with one shortcut.</p>
       <div class="downloads">
-        <a href="downloads/Textio-Windows-x64-Setup.exe" download aria-label="Download Textio for Windows x64, EXE installer">
+        <a class="windows" href="downloads/Textio-Windows-x64-Setup.exe" download aria-label="Download Textio for Windows x64, experimental EXE installer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.3v10.3H1zM12.7 1H23v10.3H12.7zM1 12.7h10.3V23H1zM12.7 12.7H23V23H12.7z"/></svg>
-          <span>Windows<small>x64 · .exe</small></span>
+          <span>Windows<small><b class="experimental">Experimental</b> x64&nbsp;·&nbsp;.exe</small></span>
           <svg class="arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v12m-5-5 5 5 5-5M3 17h14"/></svg>
         </a>
         <a href="downloads/Textio-macOS-arm64.dmg" download aria-label="Download Textio for macOS, Apple silicon, DMG">
