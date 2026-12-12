@@ -3,22 +3,29 @@ import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate
 
 const dim = Decoration.line({ class: 'cm-dim' });
 
-/** The lines of the paragraph around `pos`: the run of non-blank lines it is
-    in. On a blank line, that line alone. */
-export function paragraphAt(state: EditorState, pos: number): [from: number, to: number] {
+/** Only follow the paragraph as far as the viewport. The cursor may be
+    outside it, so check the lines between the cursor and the viewport too. */
+export function paragraphAt(state: EditorState, pos: number, viewport = { from: 0, to: state.doc.length }): [from: number, to: number] {
   const doc = state.doc;
-  const blank = (n: number) => /^\s*$/.test(doc.line(n).text);
-  let first = doc.lineAt(pos).number;
+  let first = doc.lineAt(pos);
   let last = first;
-  if (!blank(first)) {
-    while (first > 1 && !blank(first - 1)) first--;
-    while (last < doc.lines && !blank(last + 1)) last++;
+  if (/\S/.test(first.text)) {
+    while (first.from > viewport.from) {
+      const prev = doc.line(first.number - 1);
+      if (!/\S/.test(prev.text)) break;
+      first = prev;
+    }
+    while (last.to < viewport.to) {
+      const next = doc.line(last.number + 1);
+      if (!/\S/.test(next.text)) break;
+      last = next;
+    }
   }
-  return [doc.line(first).from, doc.line(last).to];
+  return [first.from, last.to];
 }
 
 function dimmed(view: EditorView): DecorationSet {
-  const [from, to] = paragraphAt(view.state, view.state.selection.main.head);
+  const [from, to] = paragraphAt(view.state, view.state.selection.main.head, view.viewport);
   const lines: Range<Decoration>[] = [];
   for (const range of view.visibleRanges) {
     for (let pos = range.from; pos <= range.to; ) {
@@ -39,7 +46,13 @@ export const focusMode: Extension = [
         this.decorations = dimmed(view);
       }
       update(update: ViewUpdate) {
-        if (update.docChanged || update.selectionSet || update.viewportChanged) this.decorations = dimmed(update.view);
+        if (!update.docChanged && !update.viewportChanged) {
+          if (!update.selectionSet) return;
+          const prev = update.startState.selection.main.head;
+          const line = update.state.doc.lineAt(update.state.selection.main.head);
+          if (prev >= line.from && prev <= line.to) return;
+        }
+        this.decorations = dimmed(update.view);
       }
     },
     { decorations: (plugin) => plugin.decorations },

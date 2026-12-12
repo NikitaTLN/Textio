@@ -41,8 +41,8 @@ for (const slot of slots) {
 const theme = () => pickTheme(settings().mode, themes, systemDark.matches);
 applyTheme(theme());
 
-const editorOptions = (): EditorOptions => settings();
-const editor = createEditor(document.getElementById('editor')!, editorOptions());
+let editorOptions: EditorOptions = settings();
+const editor = createEditor(document.getElementById('editor')!, editorOptions);
 let autosaveTimer: number | undefined;
 editor.onUpdate((update) => {
   if (!update.docChanged) return;
@@ -63,16 +63,29 @@ const source = {
 let preview: typeof import('./preview') | undefined;
 let status: typeof import('./status') | undefined;
 
-async function setFormat(next: Format): Promise<void> {
+let starting = true;
+let language: Format['mode'];
+async function applyLanguage(): Promise<void> {
+  const load = format.mode;
+  if (language === load) return;
+  const mode = load ? (await load()).default : [];
+  if (format.mode !== load || language === load) return;
+  language = load;
+  editor.setLanguage(mode);
+}
+
+function setFormat(next: Format): void {
+  const changed = format !== next;
   format = next;
   void preview?.refreshView();
   status?.refreshStatus();
-  const mode = next.mode ? (await next.mode()).default : [];
-  if (format === next) editor.setLanguage(mode);
+  if (changed && !starting) void applyLanguage();
 }
 
 async function toggleView(): Promise<void> {
-  await (preview ??= await import('./preview')).toggleView(source);
+  const { doc } = editor.view.state;
+  preview ??= await import('./preview');
+  if (doc === editor.view.state.doc) await preview.toggleView(source);
 }
 
 async function setView(on: boolean): Promise<void> {
@@ -254,8 +267,12 @@ onSettingChange((key) => {
   else if (key === 'statusLine') void showStatus();
   else if (key === 'modeButton') modeButton.hidden = !settings().modeButton;
   else if (key === 'math' || key === 'showFrontMatter') void preview?.refreshView(true);
-  else if (key === 'defaultFormat' && currentPath() === null) void setFormat(formatOf(null));
-  else if (editorKeys.has(key)) editor.setOptions(editorOptions());
+  else if (key === 'defaultFormat' && currentPath() === null) setFormat(formatOf(null));
+  else if (editorKeys.has(key) && editorOptions !== settings()) {
+    // A settings reset can change several editor options at once.
+    editorOptions = settings();
+    editor.setOptions(editorOptions);
+  }
 });
 
 systemDark.addEventListener('change', applyMode);
@@ -279,14 +296,17 @@ void getCurrentWebview().onDragDropEvent((event) => {
 });
 
 const session = boot.session as { lastFile?: unknown; cursor?: unknown; recent?: unknown } | null;
-initFiles(editor, (path) => void setFormat(formatOf(path)), session?.recent);
+initFiles(editor, (path) => setFormat(formatOf(path)), session?.recent);
 if (boot.open) {
   await openRequest(boot.open);
 } else if (boot.restore && typeof session?.lastFile === 'string') {
   await openFile(session.lastFile, { cursor: typeof session.cursor === 'number' ? session.cursor : 0, quiet: true });
 }
 
-editor.view.focus();
+// initFiles starts with an empty document. Only load the final file's mode.
+starting = false;
+void applyLanguage();
+if (!preview?.viewing()) editor.view.focus();
 if (boot.notices.length) notice(boot.notices.join(' '));
 if (settings().vimKeys) void applyVim();
 if (settings().focusMode || settings().typewriter) void applyWriting();

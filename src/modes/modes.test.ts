@@ -1,6 +1,7 @@
 import { ensureSyntaxTree, language as languageFacet } from '@codemirror/language';
 import { EditorState, type Extension } from '@codemirror/state';
 import { highlightTree, tagHighlighter, tags as t } from '@lezer/highlight';
+import { GFM, parser } from '@lezer/markdown';
 import { expect, test } from 'vitest';
 import { formats } from '../formats/registry';
 import { markupComment } from '../syntax';
@@ -42,6 +43,21 @@ test('Markdown markup is highlighted', async () => {
   expect(found.quote?.join('')).toContain('quoted');
   expect(found.marker).toContain('-');
   expect(found['markup-comment']).toEqual(['<!-- note -->']);
+});
+
+test('long runs of prose preserve the Markdown and GFM inline syntax tree', async () => {
+  const mode = (await formats[0]!.mode!()).default;
+  const prose = 'Plain words, with punctuation.\n'.repeat(100);
+  const markup = [
+    '*emphasis\nacross lines* and **strong**',
+    'user@example.org and www.example.org and https://example.org',
+    '~~old~~ and `code` and a break  \nhere',
+    '[link](https://example.org) and ![alt](pic.png)',
+    'escape \\* and &amp; and <em>HTML</em>',
+  ];
+  const doc = prose + markup.join('\n' + prose) + '\n' + prose;
+  const state = EditorState.create({ doc, extensions: mode });
+  expect(ensureSyntaxTree(state, doc.length, 5000)!.toString()).toBe(parser.configure(GFM).parse(doc).toString());
 });
 
 test('a fenced block is highlighted by its language, which loads on first use', async () => {

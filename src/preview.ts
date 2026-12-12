@@ -1,3 +1,4 @@
+import type { Text } from '@codemirror/state';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { Editor } from './editor';
 import { escapeHtml, type Format, type RenderOptions } from './formats/registry';
@@ -15,34 +16,66 @@ let source: Source;
 /** The scrolling area. Its one child, the page, is the centered column of text. */
 let pane: HTMLElement | undefined;
 let draws = 0;
+let requested = false;
+let rendered: { doc: Text; format: Format; options: RenderOptions; highlighted: boolean } | undefined;
 
-export const viewing = () => document.body.classList.contains('viewing');
+// A second toggle can cancel the first while its renderer is still loading.
+export const viewing = () => requested;
+const visible = () => document.body.classList.contains('viewing');
 
 const position = (el: HTMLElement) => el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
 // Switching modes lands at the same place at once, even with smooth scrolling on.
-const scrollTo = (el: HTMLElement, at: number) => el.scrollTo({ top: at * (el.scrollHeight - el.clientHeight), behavior: 'instant' });
+const scrollTo = (el: HTMLElement, at: number) => el.scrollTo({ top: at ? at * (el.scrollHeight - el.clientHeight) : 0, behavior: 'instant' });
 
-async function draw(): Promise<void> {
+async function draw(keep = false): Promise<void> {
+  if (!pane) return;
   const turn = ++draws;
+  const current = () => turn === draws;
+  const { doc } = source.editor.view.state;
   const format = source.format();
-  let html: string;
-  try {
-    const { render } = await format.renderer();
-    html = await render(source.editor.view.state.doc.toString(), source.options());
-  } catch (err) {
-    html = `<p class="render-error">Can't show this ${format.name} document: ${escapeHtml(String(err))}</p>`;
-  }
-  if (turn !== draws || !pane) return; // a newer draw has started
+  const options = source.options();
   const page = pane.firstElementChild!;
-  page.innerHTML = sanitize(html);
-  void highlightCode(page);
+  if (
+    rendered?.doc !== doc || rendered.format !== format ||
+    rendered.options.math !== options.math || rendered.options.frontMatter !== options.frontMatter
+  ) {
+    rendered = undefined;
+    try {
+      const { render } = await format.renderer();
+      if (!current()) return;
+      const html = await render(doc.toString(), options);
+      if (!current()) return;
+      page.innerHTML = sanitize(html);
+      rendered = { doc, format, options, highlighted: false };
+    } catch (err) {
+      if (!current()) return;
+      page.innerHTML = sanitize(`<p class="render-error">Can't show this ${format.name} document: ${escapeHtml(String(err))}</p>`);
+    }
+  }
+  if (!visible()) {
+    const at = position(source.editor.view.scrollDOM);
+    document.body.classList.add('viewing');
+    pane.focus({ preventScroll: true });
+    scrollTo(pane, at);
+  } else if (!keep) {
+    scrollTo(pane, 0);
+  }
+  if (rendered && !rendered.highlighted) {
+    void highlightCode(page, current).then(() => {
+      if (current() && rendered) rendered.highlighted = true;
+    });
+  }
 }
 
 function leave(): void {
-  const at = position(pane!);
+  requested = false;
+  draws++;
+  const { view } = source.editor;
+  const at = position(visible() ? pane! : view.scrollDOM);
   document.body.classList.remove('viewing');
-  scrollTo(source.editor.view.scrollDOM, at);
-  source.editor.view.focus();
+  // WebKit can scroll to the caret on focus, even with preventScroll.
+  view.focus();
+  scrollTo(view.scrollDOM, at);
 }
 
 function create(): HTMLElement {
@@ -50,6 +83,16 @@ function create(): HTMLElement {
   el.id = 'preview';
   el.tabIndex = -1;
   el.append(document.createElement('div'));
+  source.editor.onUpdate((update) => {
+    if (!update.docChanged || (!rendered && !requested)) return;
+    // Drop the old document and cancel a pending switch if typing continued.
+    rendered = undefined;
+    if (visible()) void draw(true);
+    else {
+      draws++;
+      requested = false;
+    }
+  });
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') leave();
   });
@@ -74,18 +117,14 @@ function create(): HTMLElement {
 export async function toggleView(from: Source): Promise<void> {
   source = from;
   if (viewing()) return leave();
+  requested = true;
   pane ??= create();
-  const at = position(source.editor.view.scrollDOM);
   await draw();
-  document.body.classList.add('viewing');
-  scrollTo(pane, at);
-  pane.focus();
 }
 
 /** Redraws the view after another document was opened, or, with `keep`, after
     a setting changed how the same document is rendered. */
 export async function refreshView(keep = false): Promise<void> {
-  if (!viewing()) return;
-  await draw();
-  if (!keep) pane!.scrollTo({ top: 0, behavior: 'instant' });
+  if (viewing()) await draw(keep);
+  else if (rendered && rendered.doc !== source.editor.view.state.doc) rendered = undefined;
 }

@@ -54,18 +54,26 @@ export async function loadLanguage(name: string): Promise<string | null> {
 }
 
 export const isLoaded = (id: string) => hljs.getLanguage(id) !== undefined;
+const highlighted = new WeakSet<HTMLElement>();
 
 /** Highlights every code block under `root` that names a language. Blocks with
     an unknown or missing language are left as plain code. */
-export async function highlightCode(root: ParentNode): Promise<void> {
-  await Promise.all(
-    Array.from(root.querySelectorAll<HTMLElement>('pre code, pre.src'), async (code) => {
-      const named = /(?:^|\s)(?:language-|lang-|src-)([\w+#-]+)/.exec(`${code.className} ${code.parentElement?.className ?? ''}`);
-      const language = await loadLanguage(named?.[1] ?? code.dataset.lang ?? '');
-      // The block may have been replaced by a newer render while its language loaded.
-      if (!language || !root.contains(code)) return;
-      code.innerHTML = sanitize(hljs.highlight(code.textContent ?? '', { language }).value);
-      code.classList.add('hljs');
-    }),
-  );
+export async function highlightCode(root: ParentNode, current = () => true): Promise<void> {
+  let start = performance.now();
+  for (const code of root.querySelectorAll<HTMLElement>('pre code, pre.src')) {
+    // Let input and painting through even when every language is already loaded.
+    if (performance.now() - start >= 5) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      start = performance.now();
+    }
+    if (!current()) return;
+    if (highlighted.has(code)) continue;
+    const named = /(?:^|\s)(?:language-|lang-|src-)([\w+#-]+)/.exec(`${code.className} ${code.parentElement?.className ?? ''}`);
+    const language = await loadLanguage(named?.[1] ?? code.dataset.lang ?? '');
+    if (!current()) return;
+    if (!language || !root.contains(code)) continue;
+    code.innerHTML = sanitize(hljs.highlight(code.textContent ?? '', { language }).value);
+    code.classList.add('hljs');
+    highlighted.add(code);
+  }
 }

@@ -107,6 +107,27 @@ describe('code in the view', () => {
     expect(el.textContent).toContain('let x = 1;');
   });
 
+  test('a cancelled highlight can resume without replacing finished blocks', async () => {
+    const el = page('<pre><code class="hljs language-js">let n = 1;</code></pre>'.repeat(3));
+    await highlightCode(el, () => !el.querySelector('.hljs-keyword'));
+    const first = el.querySelector('.hljs-keyword');
+    expect(first?.textContent).toBe('let');
+    expect(el.querySelectorAll('.hljs-keyword')).toHaveLength(1);
+    await highlightCode(el);
+    expect(el.querySelectorAll('.hljs-keyword')).toHaveLength(3);
+    expect(el.querySelector('.hljs-keyword')).toBe(first);
+  });
+
+  test('detached export pages await all blocks and display markup in code as text', async () => {
+    const el = document.createElement('div');
+    const block = '&lt;img src=x onerror=bad()&gt;';
+    el.innerHTML = `<pre><code class="language-html">${block}</code></pre>`.repeat(50);
+    await highlightCode(el);
+    expect(el.querySelectorAll('.hljs')).toHaveLength(50);
+    expect(el.querySelector('img, [onerror]')).toBeNull();
+    expect(el.querySelector('code')!.textContent).toBe('<img src=x onerror=bad()>');
+  });
+
   test.each(['adoc', 'org', 'dj'])('the code block in sample.%s is highlighted', async (ext) => {
     const el = page(await render(formatFor(`x.${ext}`).id, sample(ext)));
     await highlightCode(el);
