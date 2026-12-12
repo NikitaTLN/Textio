@@ -1,5 +1,5 @@
 import { Compartment, EditorState, type Extension } from '@codemirror/state';
-import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers, type ViewUpdate } from '@codemirror/view';
+import { EditorView, ViewPlugin, drawSelection, highlightActiveLine, keymap, lineNumbers, type ViewUpdate } from '@codemirror/view';
 import { indentUnit } from '@codemirror/language';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { onSettingChange, settings, type Settings } from './settings';
@@ -62,11 +62,12 @@ const look = EditorView.theme({
 // Match --mode-space in style.css when scrolling an unwrapped line.
 const modeSpace = () => settings().modeButton ? 36 : 0;
 
+type Scrollport = Pick<HTMLElement, 'scrollLeft' | 'scrollTop' | 'clientWidth' | 'clientHeight'>;
+
 // The rendered viewport includes offscreen lines. Check the last drawn
 // caret against the actual scrollport, even when the editor has lost focus.
-function visibleCaret(view: EditorView, rightMargin = 0) {
-  const scroll = view.scrollDOM;
-  const caret = scroll.querySelector<HTMLElement>('.cm-cursor-primary');
+function visibleCaret(view: EditorView, rightMargin = 0, scroll: Scrollport = view.scrollDOM) {
+  const caret = view.scrollDOM.querySelector<HTMLElement>('.cm-cursor-primary');
   if (!caret) return null;
   const x = parseFloat(caret.style.left), y = parseFloat(caret.style.top);
   const left = scroll.scrollLeft, top = scroll.scrollTop;
@@ -74,6 +75,68 @@ function visibleCaret(view: EditorView, rightMargin = 0) {
       x < left || x >= left + scroll.clientWidth - rightMargin) return null;
   return { caret, x, y };
 }
+
+// Capture a logical target before CodeMirror remeasures the wrapped lines.
+// The browser may already have clamped scrollTop to the larger window.
+const keepPositionOnResize = ViewPlugin.define((view) => {
+  const scroll = view.scrollDOM;
+  const before = { scrollLeft: 0, scrollTop: 0, clientWidth: 0, clientHeight: 0 };
+  let check: (() => void) | undefined;
+  const remember = () => {
+    before.scrollLeft = scroll.scrollLeft;
+    before.scrollTop = scroll.scrollTop;
+    before.clientWidth = scroll.clientWidth;
+    before.clientHeight = scroll.clientHeight;
+  };
+  const resize = () => {
+    if (!before.clientHeight || !scroll.clientHeight) return;
+    const { main } = view.state.selection;
+    const padding = view.documentPadding.top;
+    const center = settings().typewriter;
+    const snapshot = visibleCaret(view, 0, before) ? null : view.scrollSnapshot();
+    const effects = snapshot ?? EditorView.scrollIntoView(main.empty ? main : main.head, {
+      y: center ? 'center' : 'nearest',
+    });
+    scroll.style.scrollBehavior = 'auto';
+    view.dispatch({ effects });
+
+    // A large reflow can exhaust CodeMirror's measure passes before it
+    // scrolls. Retry once if the target line still misses the screen.
+    const { state } = view;
+    check = () => {
+      if (view.state !== state || !scroll.clientHeight) return;
+      if (snapshot) {
+        // Snapshots exclude padding. Typewriter's top inset tracks the window.
+        const delta = view.documentPadding.top - padding;
+        if (!delta || scroll.scrollTop <= padding) view.requestMeasure();
+        else if (view.lineWrapping && view.lineBlockAt(snapshot.value.range.head).height <= scroll.clientHeight) {
+          view.dispatch({ effects: EditorView.scrollIntoView(snapshot.value.range, { y: 'start', yMargin: 0 }) });
+        } else scroll.scrollBy({ top: delta, behavior: 'instant' });
+        return;
+      }
+      const line = view.lineBlockAt(main.head);
+      const top = scroll.scrollTop - view.documentPadding.top;
+      const margin = center ? scroll.clientHeight / 2 : 0;
+      if (line.bottom < top + margin || line.top > top + scroll.clientHeight - margin) view.dispatch({ effects });
+    };
+  };
+  // A second resize can arrive before the previous scroll event.
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+    remember();
+    check?.();
+    check = undefined;
+  });
+  observer?.observe(scroll);
+  scroll.addEventListener('scroll', remember);
+  window.addEventListener('resize', resize);
+  return {
+    destroy() {
+      observer?.disconnect();
+      scroll.removeEventListener('scroll', remember);
+      window.removeEventListener('resize', resize);
+    },
+  };
+});
 
 // Use CodeMirror's read phase for geometry. After it draws, compare only
 // inline coordinates and cached font metrics so typing never forces layout.
@@ -205,6 +268,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
         history(),
         drawSelection(),
         movement,
+        keepPositionOnResize,
         keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged || update.selectionSet) for (const listener of listeners) listener(update);
