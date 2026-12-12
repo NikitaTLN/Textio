@@ -132,6 +132,40 @@ describe('code in the view', () => {
     expect(el.querySelector('img, [onerror], .language-unknown.hljs')).toBeNull();
   });
 
+  test('large code blocks move as a unit without extracting thousands of sibling tokens', async () => {
+    const el = page('<pre><code class="language-js"></code></pre>'.repeat(3));
+    const blocks = Array.from(el.querySelectorAll('code'));
+    const lines = 'const text = "</span><img onerror=bad()>&";\n'.repeat(500);
+    const text = ['let a = 1;', lines, 'let b = 2;'];
+    blocks.forEach((code, i) => { code.textContent = text[i]!; });
+    const extract = vi.spyOn(Range.prototype, 'extractContents');
+    try {
+      await highlightCode(el);
+      expect(extract).not.toHaveBeenCalled();
+    } finally {
+      extract.mockRestore();
+    }
+    expect(blocks.map((code) => code.textContent)).toEqual(text);
+    expect(el.querySelectorAll('code.hljs')).toHaveLength(3);
+    expect(blocks[1]!.querySelectorAll('.hljs-string')).toHaveLength(500);
+    expect(el.querySelector('code :not(span), [onerror]')).toBeNull();
+  });
+
+  test('a failed sanitizer parse leaves the original code untouched and retryable', async () => {
+    const el = page('<pre><code class="language-js">let n = 1;</code></pre>');
+    const sanitizer: { sanitize(html: string, options: { RETURN_DOM: true }): Element | null } = DOMPurify;
+    const purify = vi.spyOn(sanitizer, 'sanitize').mockReturnValueOnce(null);
+    try {
+      await highlightCode(el);
+      expect(el.querySelector('.hljs')).toBeNull();
+      expect(el.textContent).toBe('let n = 1;');
+    } finally {
+      purify.mockRestore();
+    }
+    await highlightCode(el);
+    expect(el.querySelector('.hljs-keyword')?.textContent).toBe('let');
+  });
+
   test('a cancelled highlight can resume without replacing finished blocks', async () => {
     const el = page('<pre><code class="hljs language-js">let n = 1;</code></pre>'.repeat(3));
     await highlightCode(el, () => !el.querySelector('.hljs-keyword'));

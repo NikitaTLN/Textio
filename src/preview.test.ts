@@ -18,6 +18,7 @@ const source: Source = {
 };
 const toggle = () => toggleView(source);
 const pane = () => document.querySelector<HTMLElement>('#preview')!;
+const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 HTMLElement.prototype.scrollTo = vi.fn();
 
 afterEach(async () => {
@@ -50,6 +51,82 @@ test('only an unchanged document, format and render options reuse the sanitized 
   await toggle();
   await toggleView({ ...source, format: () => formatFor('note.txt') });
   expect(pane().querySelector('pre')?.textContent).toContain('second<img');
+});
+
+test.each(['edit', 'new file'])('a hidden preview is released outside the editor update after %s', async (change) => {
+  editor.setDoc('old document');
+  await toggle();
+  await toggle();
+  await nextTask();
+  expect(pane().textContent).toBe('old document');
+  if (change === 'edit') editor.view.dispatch(editor.view.state.replaceSelection('modified '));
+  else {
+    editor.setDoc('');
+    await refreshView();
+  }
+  expect(pane().textContent).toBe('old document');
+  await nextTask();
+  expect(pane().firstElementChild!.hasChildNodes()).toBe(false);
+  expect(document.activeElement).toBe(editor.view.contentDOM);
+});
+
+test('deferred cleanup leaves a newly rendered and hidden page reusable', async () => {
+  editor.setDoc('draft');
+  await toggle();
+  await toggle();
+  editor.view.dispatch(editor.view.state.replaceSelection('new '));
+  await toggle();
+  const paragraph = pane().querySelector('p');
+  await toggle();
+  await nextTask();
+  await toggle();
+  expect(pane().textContent).toBe('new draft');
+  expect(pane().querySelector('p')).toBe(paragraph);
+  expect(render).toHaveBeenCalledTimes(2);
+});
+
+test('leaving during a pending reload releases the stale page and cancels its replacement', async () => {
+  editor.setDoc('first');
+  await toggle();
+  editor.setDoc('second');
+  let finish!: (html: string) => void;
+  render.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  const pending = refreshView();
+  await Promise.resolve();
+  await toggle();
+  finish('<p>late</p>');
+  await pending;
+  await nextTask();
+  expect(pane().textContent).toBe('');
+  expect(document.activeElement).toBe(editor.view.contentDOM);
+});
+
+test('reloading a focused link keeps Escape working in the preview', async () => {
+  editor.setDoc('<a href="#end">End</a>');
+  await toggle();
+  pane().querySelector('a')!.focus();
+  editor.setDoc('new version');
+  await refreshView();
+  expect(document.activeElement).toBe(pane());
+  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  expect(viewing()).toBe(false);
+  expect(document.activeElement).toBe(editor.view.contentDOM);
+});
+
+test('a reload leaves focus with a control selected while rendering', async () => {
+  editor.setDoc('<a href="#end">End</a>');
+  await toggle();
+  pane().querySelector('a')!.focus();
+  editor.setDoc('new version');
+  const pending = refreshView();
+  const button = document.body.appendChild(document.createElement('button'));
+  button.focus();
+  try {
+    await pending;
+    expect(document.activeElement).toBe(button);
+  } finally {
+    button.remove();
+  }
 });
 
 test('fragment links scroll to document anchors and tolerate malformed escapes', async () => {

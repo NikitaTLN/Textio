@@ -94,14 +94,14 @@ export async function highlightCode(root: ParentNode, current = () => true): Pro
     const clean = DOMPurify.sanitize(html, { RETURN_DOM: true, ALLOWED_TAGS: ['span'], ALLOWED_ATTR: ['class'] });
     html = '';
     const codes = batch.splice(0);
-    if (clean.childNodes.length !== codes.length) return;
-    // Move the span contents without reparsing or spreading large blocks as arguments.
-    const range = document.createRange();
+    if (clean?.childNodes.length !== codes.length) return;
+    // Snapshot the live list and move each span intact. Extracting thousands
+    // of sibling tokens with a Range takes quadratic time in WebKit.
+    const spans = Array.from(clean.childNodes);
     for (const [index, code] of codes.entries()) {
       if (!current()) return;
       if (!root.contains(code)) continue;
-      range.selectNodeContents(clean.childNodes[index]!);
-      code.replaceChildren(range.extractContents());
+      code.replaceChildren(spans[index]!);
       code.classList.add('hljs');
       highlighted.add(code);
     }

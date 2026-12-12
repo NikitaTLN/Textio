@@ -27,6 +27,12 @@ const position = (el: HTMLElement) => el.scrollTop / Math.max(1, el.scrollHeight
 // Switching modes lands at the same place at once, even with smooth scrolling on.
 const scrollTo = (el: HTMLElement, at: number) => el.scrollTo({ top: at ? at * (el.scrollHeight - el.clientHeight) : 0, behavior: 'instant' });
 
+function focusPane(): void {
+  // A dialog opened while the renderer loaded keeps the keyboard.
+  const dialogOpen = Array.from(document.body.children).some((el) => el.getAttribute('role') === 'dialog');
+  if (!dialogOpen) pane?.focus({ preventScroll: true });
+}
+
 async function draw(keep = false): Promise<void> {
   if (!pane) return;
   const turn = ++draws;
@@ -40,24 +46,28 @@ async function draw(keep = false): Promise<void> {
     rendered.options.math !== options.math || rendered.options.frontMatter !== options.frontMatter
   ) {
     rendered = undefined;
+    const replace = (html: string) => {
+      const hadFocus = page.contains(document.activeElement);
+      page.innerHTML = sanitize(html);
+      // Reload may have removed the focused link. Keep Escape in the preview.
+      if (hadFocus && document.activeElement === document.body) focusPane();
+    };
     try {
       const { render } = await format.renderer();
       if (!current()) return;
       const html = await render(doc.toString(), options);
       if (!current()) return;
-      page.innerHTML = sanitize(html);
+      replace(html);
       rendered = { doc, format, options, highlighted: false };
     } catch (err) {
       if (!current()) return;
-      page.innerHTML = sanitize(`<p class="render-error">Can't show this ${format.name} document: ${escapeHtml(String(err))}</p>`);
+      replace(`<p class="render-error">Can't show this ${format.name} document: ${escapeHtml(String(err))}</p>`);
     }
   }
   if (!visible()) {
     const at = position(source.editor.view.scrollDOM);
     document.body.classList.add('viewing');
-    // A dialog opened while the renderer loaded keeps the keyboard.
-    const dialogOpen = Array.from(document.body.children).some((el) => el.getAttribute('role') === 'dialog');
-    if (!dialogOpen) pane.focus({ preventScroll: true });
+    focusPane();
     scrollTo(pane, at);
   } else if (!keep) {
     scrollTo(pane, 0);
@@ -69,9 +79,19 @@ async function draw(keep = false): Promise<void> {
   }
 }
 
-function leave(): void {
+function cancelDraw(): void {
   requested = false;
-  draws++;
+  const turn = ++draws;
+  // Keep the reusable page. Tear down stale content outside the editor update.
+  if (!rendered) {
+    setTimeout(() => {
+      if (turn === draws) pane?.firstElementChild?.replaceChildren();
+    }, 0);
+  }
+}
+
+function leave(): void {
+  cancelDraw();
   const { view } = source.editor;
   const at = position(visible() ? pane! : view.scrollDOM);
   document.body.classList.remove('viewing');
@@ -90,10 +110,7 @@ function create(): HTMLElement {
     // Drop the old document and cancel a pending switch if typing continued.
     rendered = undefined;
     if (visible()) void draw(true);
-    else {
-      draws++;
-      requested = false;
-    }
+    else cancelDraw();
   });
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') leave();
@@ -135,5 +152,8 @@ export async function toggleView(from: Source): Promise<void> {
     a setting changed how the same document is rendered. */
 export async function refreshView(keep = false): Promise<void> {
   if (viewing()) await draw(keep);
-  else if (rendered && rendered.doc !== source.editor.view.state.doc) rendered = undefined;
+  else if (rendered && rendered.doc !== source.editor.view.state.doc) {
+    rendered = undefined;
+    cancelDraw();
+  }
 }
