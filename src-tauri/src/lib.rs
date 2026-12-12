@@ -7,6 +7,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use tauri::utils::config::{AppDirectoriesOverride, AppDirectoryOverrides};
 use tauri::webview::Color;
 use tauri::{AppHandle, State, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_window_state::StateFlags;
@@ -267,6 +268,23 @@ pub fn run(started: Instant) {
         return;
     }
     let cli::Cli { open, measure, await_open } = cli;
+    let config_dir = std::env::var_os("TEXTIO_CONFIG_DIR");
+    let measurement_dir = if measure && config_dir.is_none() {
+        let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+        let dir = std::env::temp_dir().join(format!("textio-measure-{}-{timestamp}", std::process::id()));
+        std::fs::create_dir(&dir).expect("could not create the startup measurement directory");
+        Some(dir)
+    } else {
+        None
+    };
+    let mut context = tauri::generate_context!();
+    if let Some(dir) = config_dir.map(std::path::PathBuf::from).or_else(|| measurement_dir.clone()) {
+        // The window-state plugin resolves its path through Tauri before our setup runs.
+        let dir = std::path::absolute(dir).expect("could not resolve the Textio config directory");
+        context.config_mut().app.app_directories_override = Some(AppDirectoriesOverride::Directories(
+            AppDirectoryOverrides { config: Some(dir), ..Default::default() },
+        ));
+    }
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -315,11 +333,14 @@ pub fn run(started: Instant) {
             let restore = open.is_none() && !await_open;
             Ok(open_window(app.handle(), true, measure, restore, open)?)
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while starting Textio")
-        .run(|_app, _event| {
+        .run(move |_app, event| {
+            if let (tauri::RunEvent::Exit, Some(dir)) = (&event, &measurement_dir) {
+                let _ = std::fs::remove_dir_all(dir);
+            }
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Opened { urls } = _event {
+            if let tauri::RunEvent::Opened { urls } = event {
                 opened(_app, &urls);
             }
         });
