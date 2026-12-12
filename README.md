@@ -1,199 +1,138 @@
 # Textio
 
-A very lightweight, fast, calm desktop editor for Markdown and other
-Markdown-like formats (AsciiDoc, Org-mode, Djot, Textile, plain text).
+Textio is a lightweight desktop editor for Markdown and other plain-text formats.
+It opens to a quiet page for writing, with a rendered view, searchable commands,
+and settings a shortcut away.
 
-Open it and you get a page of text, nothing else. Call up the preview, the
-command palette, settings, themes, and fonts when you need them.
+[Website](https://nikitatln.github.io/Textio/) · [GitHub Releases](https://github.com/NikitaTLN/Textio/releases) · [SHA-256 checksums](https://nikitatln.github.io/Textio/downloads/SHA256SUMS.txt)
 
-**Status:** everything in the first brief is built. [`PROMPT.md`](PROMPT.md) is
-that brief; agent instructions are in [`AGENTS.md`](AGENTS.md). It is built and
-measured on macOS so far; Linux and Windows builds are untested.
+## Download and install
 
-| Edit: the raw text, colored | View: the rendered document |
+| Platform | Download | Installation |
+|---|---|---|
+| Windows x64 | [Download the EXE](https://nikitatln.github.io/Textio/downloads/Textio-Windows-x64-Setup.exe) | Run the installer and follow the prompts. The installer is unsigned, so Windows may show an unknown-publisher or SmartScreen warning. |
+| macOS (Apple silicon) | [Download the DMG](https://nikitatln.github.io/Textio/downloads/Textio-macOS-arm64.dmg) | Open the disk image, drag **Textio** to **Applications**, and launch it from there. The app is ad hoc signed and unnotarized, so Gatekeeper may block the first launch. |
+
+To verify a download, run the command for your platform in the download folder
+and compare its result with the matching line in
+[SHA256SUMS.txt](https://nikitatln.github.io/Textio/downloads/SHA256SUMS.txt).
+
+- **Windows PowerShell** — `Get-FileHash .\Textio-Windows-x64-Setup.exe -Algorithm SHA256`
+- **macOS Terminal** — `shasum -a 256 Textio-macOS-arm64.dmg`
+
+If Gatekeeper blocks Textio and you trust your download, try launching it once,
+then look for **Open Anyway** under **System Settings → Privacy & Security**.
+[Apple’s instructions](https://support.apple.com/en-us/102445).
+
+## Start writing
+
+1. Open a file with `Ctrl+O` or drop it onto the window. Start a blank document
+   with `Ctrl+N` and save with `Ctrl+S`. On macOS, use Cmd in place of Ctrl.
+2. Click the eye in the top right or press `Ctrl+E` to see the rendered document.
+   Press `Esc` or `Ctrl+E` to return to the editor.
+3. Press `Ctrl+K` to search the command palette. Open **Settings** with `Ctrl+,`
+   to change the theme, fonts, or writing layout.
+
+| Edit in the Ink theme | Read in the Paper theme |
 |---|---|
-| ![The editor showing a Markdown file with its markup colored, in the dark Ink theme](docs/screenshots/edit.png) | ![The same file rendered, in the light Paper theme](docs/screenshots/view.png) |
+| ![Markdown source with syntax highlighting in the Textio editor](docs/screenshots/edit.png) | ![The same document rendered in Textio's reading view](docs/screenshots/view.png) |
 
-![Focus mode and typewriter scrolling in the Night theme: only the paragraph with the cursor is bright, and it sits in the middle of the window](docs/screenshots/focus.png)
+<details>
+<summary>Focus mode and typewriter scrolling</summary>
 
-## Two modes
+![The current paragraph stays bright and the cursor line stays centered in the Night theme](docs/screenshots/focus.png)
 
-- **Edit:** the raw text, exactly as it is in the file. Nothing is rendered;
-  the markup and the code blocks are only colored.
-- **View:** the rendered document, for reading.
+</details>
 
-The small button in the top right corner switches between them: an eye opens
-the view, code brackets go back to the text. So does `Ctrl+E`, and `Esc` leaves
-the view. The button is the only control on screen; Settings → Appearance can
-hide it.
+## Formats
+
+Textio picks the format from the filename. Choose **Format: …** from the command
+palette to change it for the current document.
 
 | Format | Extensions |
 |---|---|
-| Markdown (CommonMark and GFM, footnotes, front matter, optional math) | `.md` `.markdown` `.mdown` |
-| AsciiDoc | `.adoc` `.asciidoc` |
+| Markdown (CommonMark and GFM, footnotes, front matter, optional math) | `.md`, `.markdown`, `.mdown` |
+| AsciiDoc | `.adoc`, `.asciidoc` |
 | Org-mode | `.org` |
-| Djot | `.dj` `.djot` |
+| Djot | `.dj`, `.djot` |
 | Textile | `.textile` |
-| Plain text | `.txt` and everything else |
+| Plain text | `.txt` and other extensions |
 
-## Settings
+## Shortcuts and settings
 
-`Ctrl+,` opens the settings over the editor; `Esc` closes them. Every change
-takes effect at once, in every open window, and each section has its own
-**Reset to defaults**.
-
-| Section | What you can set |
-|---|---|
-| Appearance | light, dark, or follow the system; which theme each of the two uses; zoom; padding at the sides and the top; the status line; the corner button |
-| Fonts | font, size, line height, and letter spacing for the editor and the view; ligatures; the interface font |
-| Writing | line wrapping, column width, line numbers, current-line highlight, tab width, tabs or spaces, spell check, smooth cursor, smooth scrolling, Vim keys, focus mode, typewriter scrolling |
-| View | maximum width, math, front matter |
-| Files | the format of new documents; autosave and its delay; clear the recent files |
-| Shortcuts | a list of every shortcut |
-
-They are stored in `settings.json` in the app's config folder
-(`~/Library/Application Support/com.nikitatln.textio/` on macOS). A broken file
-or a bad value never stops Textio from starting: that setting falls back to its
-default.
-
-## Fonts
-
-Textio bundles no fonts. Until you choose one, the editor uses a wide, open
-monospace font (Menlo on macOS, Cascadia Mono or Consolas on Windows, DejaVu
-Sans Mono on Linux) and the view uses a book face (Charter on macOS, Sitka or
-Cambria on Windows, Bitstream Charter or Noto Serif on Linux). In Settings → Fonts,
-the editor, the view, and the interface each have a font picker: a searchable
-list of the fonts installed on your computer, each shown in its own typeface,
-with a filter for monospace fonts. You can also type the name of a font that
-isn't in the list. If it isn't installed, Textio says so and uses the system
-font.
-
-## Themes
-
-Sixteen themes are built in. Pick one for light mode and one for dark mode in
-Settings → Appearance.
-
-| Light | Dark |
-|---|---|
-| **Paper**: warm white, the default | **Ink**: charcoal, the default |
-| **Sepia**: aged paper | **Contrast**: black and white, at least 7:1 for all text |
-| **Mist**: cool blue-grey | **Night**: deep navy |
-| **Meadow**: soft green | **Forest**: dark green |
-| **Blossom**: pale rose | **Dusk**: purple with amber |
-| **Claude Light**: cream with a clay accent | **Claude Dark**: warm charcoal with a clay accent |
-| **Codex Light**: plain white and black | **Codex Dark**: neutral near-black |
-| **VS Code Light**: the colors of Light+ | **VS Code Dark**: the colors of Dark+ |
-
-The last six follow the look of the apps they are named after, so Textio can
-sit next to them without standing out. Textio is not affiliated with any of
-them.
-
-**Edit themes…** there, or **Themes** in the command palette, opens the theme
-editor:
-
-- Duplicate any theme to start your own. Built-in themes are read-only.
-- Every color has a picker and a hex field. A sample document next to them
-  shows the editor and the view in the theme as you change it.
-- Each text color shows its contrast with the background, and is marked when
-  it is below 4.5:1.
-- Changes save themselves. **Revert** goes back to the theme as it was when
-  you selected it.
-- Import and export themes as `.json` files to share them.
-
-Your themes are files in `themes/` in the app's config folder. A theme file
-that is broken or incomplete is not applied; Textio says what is wrong with it.
-
-## From the terminal
-
-```
-textio                    start Textio
-textio notes.md           open a file in the editor
-textio --view notes.md    open it rendered, for reading
-textio new-idea.md        a file that doesn't exist yet is created when you save
-```
-
-Each file opens in its own window. If the only window is still empty, the file
-opens there. On macOS the command returns at once and hands the file to the
-running app, so there is only ever one Textio in the Dock. You can also drop a
-file on the Dock icon or pick Textio under Open With in Finder.
-
-To get the command on macOS, link it once into a folder on your `PATH`:
-
-```
-ln -s /Applications/Textio.app/Contents/MacOS/textio ~/.local/bin/textio
-```
-
-On Linux and Windows the `textio` binary is the command.
-
-## Goals
-
-- Starts fast. Small bundle and binary.
-- No tabs, toolbars, or sidebars. Every action is in a command palette (`Ctrl+K`).
-- Light, dark, sepia, and high-contrast themes, plus a theme editor for your own themes.
-- A font picker for the editor, view, and UI fonts.
-- macOS, Linux, and Windows, built with Tauri 2.
-
-## Shortcuts
-
-On macOS, use Cmd instead of Ctrl.
+On macOS, use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
 
 | Action | Shortcut |
 |---|---|
-| Command palette: every action, searchable | `Ctrl+K` |
-| Settings | `Ctrl+,` (on macOS also **Textio → Settings…**) |
-| New | `Ctrl+N` |
-| New window | `Ctrl+Shift+N` |
-| Open | `Ctrl+O`, or drop a file on the window |
-| Save | `Ctrl+S` |
-| Save As | `Ctrl+Shift+S` |
+| Command palette | `Ctrl+K` |
+| Settings | `Ctrl+,` |
+| New / New window | `Ctrl+N` / `Ctrl+Shift+N` |
+| Open | `Ctrl+O` |
+| Save / Save As | `Ctrl+S` / `Ctrl+Shift+S` |
 | Switch between edit and view | `Ctrl+E` |
-| Find | `Ctrl+F` |
-| Replace | `Ctrl+H` (`Cmd+Option+F` on macOS) |
-| Status line (format, words, cursor) | `Ctrl+/` |
-| Zoom in, out, reset | `Ctrl +`, `Ctrl -`, `Ctrl 0` |
+| Find / Replace | `Ctrl+F` / `Ctrl+H` |
+| Toggle the status line | `Ctrl+/` |
+| Zoom in / out / reset | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
 
-Only in the command palette: **Export as HTML…**, **Themes**, **Increase
-Padding**, **Decrease Padding**, **Toggle Smooth Cursor**, **Toggle Smooth
-Scrolling**, **Toggle Vim Keys**, **Toggle Focus Mode**, **Toggle Typewriter Scrolling**, **Toggle
-Autosave**, **Format: …** to change the format of the open document, **Open
-Recent: …** for the last 10 files, and **Clear Recent Files**.
+- **Appearance and fonts.** Choose separate light and dark themes from 16
+  built-ins, or duplicate one in **Themes** and edit, import, or export it as
+  JSON. Choose installed fonts separately for the editor, view, and interface.
+  Appearance also controls the spacing around the page and the corner button.
+- **Writing.** Focus mode dims other paragraphs. Typewriter scrolling keeps your
+  cursor line centered. Smooth cursor motion and scrolling also respect the
+  system’s reduced-motion preference. Enable **Vim keys** for modal editing
+  and `:w`, `:q`, and `:wq`.
+- **Files.** Textio restores the last file and cursor position, lists recent
+  files in the command palette, and asks before closing with unsaved changes.
+  Optional autosave saves files you’ve already named and pauses if the file
+  changes on disk. A notice lets you reload it. Choose **Export as HTML…** to
+  save the rendered document with the current theme and font settings.
 
-With Vim keys on, the editor works like Vim's normal, insert, and visual modes,
-and `:w`, `:q`, and `:wq` save and close.
+Settings apply immediately and each section can be reset. Textio stores them in
+`settings.json` and custom themes in `themes/` in its app config folder
+(`~/Library/Application Support/com.nikitatln.textio/` on macOS).
 
-Textio reopens the last file at the same cursor position, and asks before
-closing a window with unsaved changes.
+## From the terminal
 
-## Writing and files
+Run `textio notes.md` to edit a file or `textio --view notes.md` to open it for
+reading. A new path is created when you save the document.
 
-- **Smooth motion**, on by default: the cursor glides to its new place and
-  fades as it blinks, and a jump made with the keyboard scrolls there instead
-  of snapping. Each can be turned off, and both stay off when the system is
-  set to reduce motion.
-- **Padding:** the space at the sides and above the text is yours to set, in
-  Settings or with **Increase Padding** and **Decrease Padding** in the palette.
-- **Focus mode** dims every paragraph except the one you are in.
-- **Typewriter scrolling** keeps the line you are typing in the middle of the
-  window.
-- **Autosave** saves a document that already has a file, a moment after you
-  stop typing. It never asks for a name and never writes over a change made by
-  another program.
-- **Changed on disk:** if another program changes the open file, a quiet line
-  offers to reload it. Nothing is reloaded on its own.
-- **Export as HTML** writes the rendered document as one file with the current
-  theme and fonts inside it, so it looks the same anywhere.
+On macOS, with Textio in Applications and `~/.local/bin` on your `PATH`:
+
+```sh
+mkdir -p ~/.local/bin
+ln -s /Applications/Textio.app/Contents/MacOS/textio ~/.local/bin/textio
+```
+
+On other platforms, put the `textio` binary on your `PATH`.
 
 ## Develop
 
-You need Node, pnpm, Rust, and the
+Install Node.js, pnpm, Rust, and the
 [Tauri 2 system dependencies](https://tauri.app/start/prerequisites/).
+The [product brief](PROMPT.md) and [repository guide](AGENTS.md) describe the
+project and its performance budgets.
 
 | Task | Command |
 |---|---|
-| Install | `pnpm install` |
-| Run in dev mode | `pnpm tauri dev` |
+| Install dependencies | `pnpm install` |
+| Run the desktop app in dev mode | `pnpm tauri dev` |
 | Frontend tests | `pnpm test` |
 | Rust tests | `cargo test --manifest-path src-tauri/Cargo.toml` |
 | Release build | `pnpm tauri build` |
-| Start-up JS size | `pnpm build && pnpm size` |
-| Start time | `pnpm tauri build --no-bundle && pnpm measure` |
+| Startup JavaScript size | `pnpm build && pnpm size` |
+| Startup time | `pnpm tauri build --no-bundle && pnpm measure` |
+
+## Refresh the downloads
+
+Run the [installer workflow](.github/workflows/installers.yml) on `main` or
+push a `v*` tag from `main`. Attach `Textio-Windows-x64-Setup.exe`,
+`Textio-macOS-arm64.dmg`, and `SHA256SUMS.txt` to a GitHub Release before
+publishing it as the latest stable release.
+
+In **Settings → Pages**, set the source to **GitHub Actions**. In
+**Settings → Environments → github-pages**, allow deployments from `main`.
+Publishing a stable release refreshes the site automatically. After replacing
+release assets or enabling Pages, run **Pages** on `main` from the Actions tab.
+The workflow publishes `site/` and both downloads together after verifying
+their checksums.
