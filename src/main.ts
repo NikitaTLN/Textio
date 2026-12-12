@@ -111,6 +111,8 @@ async function toggleView(): Promise<void> {
     if (doc !== editor.view.state.doc) return;
   }
   await preview.toggleView(source);
+  const pane = document.querySelector('body > #preview');
+  if (pane) scrollbars?.observe(pane);
 }
 
 async function setView(on: boolean): Promise<void> {
@@ -142,7 +144,30 @@ modeButton.innerHTML =
   '<svg class="to-edit" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>';
 modeButton.hidden = !settings().modeButton;
 modeButton.onclick = () => void toggleView();
+// The button sits outside both scrollers. Let the wheel keep working after
+// a click without intercepting pinch-to-zoom or browser zoom shortcuts.
+modeButton.addEventListener('wheel', (event) => {
+  if (event.ctrlKey || event.metaKey) return;
+  const pane = document.querySelector<HTMLElement>('body.viewing > #preview') ?? editor.view.scrollDOM;
+  const line = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? parseFloat(getComputedStyle(pane).lineHeight) : 1;
+  const page = event.deltaMode === WheelEvent.DOM_DELTA_PAGE;
+  pane.scrollBy({
+    left: event.deltaX * (page ? pane.clientWidth : line),
+    top: event.deltaY * (page ? pane.clientHeight : line),
+    behavior: 'instant',
+  });
+}, { passive: true });
 document.body.append(modeButton);
+
+// Classic scrollbars take space inside the active scroller. Follow its
+// size without measuring it on every keystroke or covering the scroll thumb.
+const scrollbars = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => {
+  for (const { target } of entries) {
+    const width = target.clientWidth;
+    if (width) modeButton.style.setProperty('--scrollbar', `${innerWidth - width}px`);
+  }
+});
+scrollbars?.observe(editor.view.scrollDOM);
 
 async function showStatus(): Promise<void> {
   (status ??= await import('./status')).setStatus(source, settings().statusLine);

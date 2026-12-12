@@ -4,6 +4,14 @@ import { indentUnit } from '@codemirror/language';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { onSettingChange, settings, type Settings } from './settings';
 
+// Changing phrases on first search would recreate CodeMirror's view plugins,
+// including Vim, and take a writer out of insert mode.
+const searchLabels = EditorState.phrases.of({
+  next: 'Next', previous: 'Previous', all: 'All',
+  'match case': 'Match case', regexp: 'Regex', 'by word': 'Whole word',
+  replace: 'Replace', 'replace all': 'Replace all', close: 'Close Find',
+});
+
 const look = EditorView.theme({
   '&': { height: '100%', color: 'var(--text)', backgroundColor: 'transparent' },
   '&.cm-focused': { outline: 'none' },
@@ -24,14 +32,17 @@ const look = EditorView.theme({
   },
   '.cm-activeLineGutter': { backgroundColor: 'transparent' },
   '.cm-content': {
-    maxWidth: 'var(--column-width)',
-    margin: '0 auto',
+    position: 'relative',
+    gridArea: '1 / 3',
+    minWidth: '0',
     padding: 'min(var(--pad-y), 50vh) 0 40vh',
     caretColor: 'var(--cursor)',
   },
+  // Extend CodeMirror's own click and drag handling through the blank margin.
+  '.cm-content::before': { content: '""', position: 'absolute', inset: '0 100% 0 -100vw' },
   '.cm-content:not(.cm-lineWrapping)': { minWidth: 'max-content' },
   '.cm-line': { padding: '0' },
-  '.cm-content:not(.cm-lineWrapping) .cm-line': { paddingRight: '8px' },
+  '.cm-content:not(.cm-lineWrapping) .cm-line': { paddingRight: 'calc(8px + var(--mode-space))' },
   '.cm-cursor': { borderLeft: '2px solid var(--cursor)', marginLeft: '0' },
   '&.cm-focused > .cm-scroller > .cm-cursorLayer': { animationTimingFunction: 'var(--cursor-blink) !important' },
   // The block cursor of Vim's normal mode.
@@ -48,8 +59,24 @@ const look = EditorView.theme({
     { backgroundColor: 'var(--selection)' },
 });
 
-// CodeMirror writes its cursor coordinates during the measure cycle. Read
-// only those inline values before and after the write, never force layout.
+// Match --mode-space in style.css when scrolling an unwrapped line.
+const modeSpace = () => settings().modeButton ? 36 : 0;
+
+// The rendered viewport includes offscreen lines. Check the last drawn
+// caret against the actual scrollport, even when the editor has lost focus.
+function visibleCaret(view: EditorView, rightMargin = 0) {
+  const scroll = view.scrollDOM;
+  const caret = scroll.querySelector<HTMLElement>('.cm-cursor-primary');
+  if (!caret) return null;
+  const x = parseFloat(caret.style.left), y = parseFloat(caret.style.top);
+  const left = scroll.scrollLeft, top = scroll.scrollTop;
+  if (y + parseFloat(caret.style.height) <= top || y >= top + scroll.clientHeight ||
+      x < left || x >= left + scroll.clientWidth - rightMargin) return null;
+  return { caret, x, y };
+}
+
+// Use CodeMirror's read phase for geometry. After it draws, compare only
+// inline coordinates and cached font metrics so typing never forces layout.
 function motion(): Extension {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let animation: Animation | undefined;
@@ -58,16 +85,21 @@ function motion(): Extension {
     animation = undefined;
   };
   const glide = {
-    read(view: EditorView) {
-      const caret = view.scrollDOM.querySelector<HTMLElement>('.cm-cursor.cm-cursor-primary');
-      return caret && { caret, x: parseFloat(caret.style.left), y: parseFloat(caret.style.top) };
-    },
-    write(previous: { caret: HTMLElement; x: number; y: number } | null) {
-      if (!previous || !previous.caret.isConnected) return;
+    read: (view: EditorView) => visibleCaret(view, modeSpace()),
+    write(previous: ReturnType<typeof visibleCaret>, view: EditorView) {
+      // Rapid input can outrun an in-progress smooth scroll.
+      if (!previous || !previous.caret.isConnected) {
+        view.scrollDOM.style.scrollBehavior = 'auto';
+        return;
+      }
       const { caret, x, y } = previous;
       const dx = x - parseFloat(caret.style.left);
       const dy = y - parseFloat(caret.style.top);
-      if ((!dx && !dy) || Math.abs(dx) > 48 || Math.abs(dy) > 40) return;
+      if (Math.abs(dx) > 5 * view.defaultCharacterWidth || Math.abs(dy) > 1.5 * view.defaultLineHeight) {
+        view.scrollDOM.style.scrollBehavior = 'auto';
+        return;
+      }
+      if ((!dx && !dy) || !settings().smoothCursor || !view.hasFocus || reduced.matches) return;
       animation = caret.animate(
         [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
         { duration: 48, easing: 'ease-out' },
@@ -79,16 +111,15 @@ function motion(): Extension {
       if (!update.selectionSet && !update.docChanged) return;
       stop();
       const { view, startState, state } = update;
-      const distance = Math.abs(state.selection.main.head - startState.selection.main.head);
-      // CodeMirror must be able to scroll and remeasure a virtualized
-      // destination synchronously. Smooth only nearby, rendered moves.
-      const nearby = !update.viewportMoved && distance > 0 && distance <= 256;
-      const behavior = nearby ? 'var(--scroll-behavior)' : 'auto';
+      // Check the rendered distance in the measure cycle, before CodeMirror
+      // scrolls. A short string of wide glyphs can span several screens.
+      const move = !update.viewportMoved && !reduced.matches &&
+        state.selection.main.head !== startState.selection.main.head &&
+        state.selection.main.empty && startState.selection.main.empty &&
+        !update.transactions.some((tr) => tr.isUserEvent('select.pointer'));
+      const behavior = move ? 'var(--scroll-behavior)' : 'auto';
       if (view.scrollDOM.style.scrollBehavior !== behavior) view.scrollDOM.style.scrollBehavior = behavior;
-      if (!nearby || !settings().smoothCursor || reduced.matches || !view.hasFocus ||
-          !state.selection.main.empty || !startState.selection.main.empty ||
-          update.transactions.some((tr) => tr.isUserEvent('select.pointer'))) return;
-      view.requestMeasure(glide);
+      if (move && (settings().smoothCursor || settings().smoothScrolling)) view.requestMeasure(glide);
     }),
     EditorView.domEventObservers({ scroll: stop, blur: stop }),
   ];
@@ -110,13 +141,18 @@ const numbers = [
   lineNumbers(),
   EditorView.theme({
     '.cm-scroller': { '--scroll-start': '0px' },
-    '.cm-gutters': { marginLeft: 'auto', paddingLeft: 'var(--inset)' },
-    '.cm-content': { marginLeft: '0 !important' },
+    '.cm-gutters': { gridArea: '1 / 2', paddingLeft: 'var(--inset)', pointerEvents: 'none' },
+    '.cm-gutter': { pointerEvents: 'auto' },
   }),
 ];
 
 const configure = (o: EditorOptions): Extension => [
-  o.wordWrap ? EditorView.lineWrapping : [],
+  // CodeMirror asks for these margins while measuring a scroll target.
+  // Include the full column offset so Home restores the centered page.
+  o.wordWrap ? EditorView.lineWrapping : EditorView.scrollMargins.of((view) => ({
+    left: view.contentDOM.offsetLeft,
+    right: modeSpace(),
+  })),
   o.lineNumbers ? numbers : [],
   o.highlightLine ? highlightActiveLine() : [],
   EditorState.tabSize.of(o.tabSize),
@@ -165,6 +201,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
       doc,
       extensions: [
         keysSlot.of(keys),
+        searchLabels,
         history(),
         drawSelection(),
         movement,
@@ -185,9 +222,21 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
   // measure request alone misses e.g. letter spacing and a fixed column.
   onSettingChange((key) => {
     if (!layoutKeys.includes(key)) return;
-    const { selection } = view.state;
-    const { from, to } = view.viewport;
-    view.dispatch({ selection, scrollIntoView: selection.main.head >= from && selection.main.head <= to });
+    // A selection transaction would also re-center typewriter mode when
+    // the reader has deliberately scrolled away.
+    if (visibleCaret(view)) {
+      view.dispatch({ selection: view.state.selection, scrollIntoView: true });
+    } else if (key === 'paddingY' && view.scrollDOM.scrollTop > view.documentPadding.top) {
+      // CodeMirror anchors lines relative to the document, excluding its inset.
+      const before = view.documentPadding.top;
+      view.requestMeasure({
+        key: view,
+        read: () => view.documentPadding.top - before,
+        write: (delta) => {
+          if (delta) view.scrollDOM.scrollBy({ top: delta, behavior: 'instant' });
+        },
+      });
+    } else view.requestMeasure();
   });
   return {
     view,

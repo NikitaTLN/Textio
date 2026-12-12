@@ -131,6 +131,22 @@ test('the palette returns to settings on Escape and dismisses them for a view sw
   press('Escape', false);
 });
 
+test('wheeling on the mode button scrolls the active page and leaves zoom gestures alone', async () => {
+  const button = document.querySelector<HTMLButtonElement>('body > #mode')!;
+  for (const selector of ['body > #preview', '.cm-scroller']) {
+    button.click();
+    await vi.dynamicImportSettled();
+    const pane = document.querySelector<HTMLElement>(selector)!;
+    const scroll = vi.fn();
+    pane.scrollBy = scroll;
+    button.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, ctrlKey: true }));
+    button.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, metaKey: true }));
+    expect(scroll).not.toHaveBeenCalled();
+    button.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, deltaX: 10 }));
+    expect(scroll).toHaveBeenCalledWith({ left: 10, top: 200, behavior: 'instant' });
+  }
+});
+
 test('quick toggles cancel each other and pending search cannot steal focus', async () => {
   for (const key of [',', 'k', 'e']) {
     press(key);
