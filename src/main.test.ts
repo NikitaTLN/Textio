@@ -109,6 +109,19 @@ test('Replace cancels pending settings and Find dismisses open settings', async 
   press('Escape', false);
 });
 
+test('cancelling the first preview import returns focus immediately and respects a later dialog', async () => {
+  const button = document.querySelector<HTMLButtonElement>('body > #mode')!;
+  button.focus();
+  button.click();
+  button.click();
+  expect(document.activeElement).toBe(document.querySelector('.cm-content'));
+  press(',');
+  await vi.dynamicImportSettled();
+  expect(document.body.classList.contains('viewing')).toBe(false);
+  expect(document.activeElement?.closest('.settings')).not.toBeNull();
+  press('Escape', false);
+});
+
 test('the palette returns to settings on Escape and dismisses them for a view switch', async () => {
   press(',');
   await vi.dynamicImportSettled();

@@ -32,17 +32,14 @@ const look = EditorView.theme({
   },
   '.cm-activeLineGutter': { backgroundColor: 'transparent' },
   '.cm-content': {
-    position: 'relative',
     gridArea: '1 / 3',
     minWidth: '0',
     padding: 'min(var(--pad-y), 50vh) 0 40vh',
     caretColor: 'var(--cursor)',
   },
-  // Extend CodeMirror's own click and drag handling through the blank margin.
-  '.cm-content::before': { content: '""', position: 'absolute', inset: '0 100% 0 -100vw' },
   '.cm-content:not(.cm-lineWrapping)': { minWidth: 'max-content' },
   '.cm-line': { padding: '0' },
-  '.cm-content:not(.cm-lineWrapping) .cm-line': { paddingRight: 'calc(8px + var(--mode-space))' },
+  '.cm-content:not(.cm-lineWrapping) .cm-line': { paddingRight: 'calc(8px + var(--mode-space) + var(--scrollbar, 0px))' },
   '.cm-cursor': { borderLeft: '2px solid var(--cursor)', marginLeft: '0' },
   '&.cm-focused > .cm-scroller > .cm-cursorLayer': { animationTimingFunction: 'var(--cursor-blink) !important' },
   // The block cursor of Vim's normal mode.
@@ -59,8 +56,12 @@ const look = EditorView.theme({
     { backgroundColor: 'var(--selection)' },
 });
 
-// Match --mode-space in style.css when scrolling an unwrapped line.
-const modeSpace = () => settings().modeButton ? 36 : 0;
+// Match the button and any unreserved part of the scrollbar gutter.
+function modeSpace(view: EditorView): number {
+  if (!settings().modeButton) return 0;
+  const bar = parseFloat(document.body.style.getPropertyValue('--scrollbar'));
+  return bar ? 36 + Math.max(0, bar + view.scrollDOM.clientWidth - innerWidth) : 36;
+}
 
 type Scrollport = Pick<HTMLElement, 'scrollLeft' | 'scrollTop' | 'clientWidth' | 'clientHeight'>;
 
@@ -148,7 +149,7 @@ function motion(): Extension {
     animation = undefined;
   };
   const glide = {
-    read: (view: EditorView) => visibleCaret(view, modeSpace()),
+    read: (view: EditorView) => visibleCaret(view, modeSpace(view)),
     write(previous: ReturnType<typeof visibleCaret>, view: EditorView) {
       // Rapid input can outrun an in-progress smooth scroll.
       if (!previous || !previous.caret.isConnected) {
@@ -210,12 +211,13 @@ const numbers = [
 ];
 
 const configure = (o: EditorOptions): Extension => [
-  // CodeMirror asks for these margins while measuring a scroll target.
-  // Include the full column offset so Home restores the centered page.
-  o.wordWrap ? EditorView.lineWrapping : EditorView.scrollMargins.of((view) => ({
-    left: view.contentDOM.offsetLeft,
-    right: modeSpace(),
-  })),
+  // Restore the full inset at line starts. Elsewhere only the sticky
+  // gutter (handled by CodeMirror) obscures text on the left.
+  o.wordWrap ? EditorView.lineWrapping : EditorView.scrollMargins.of((view) => {
+    const { head } = view.state.selection.main;
+    const atStart = view.state.doc.lineAt(head).from === head;
+    return { left: atStart ? view.contentDOM.offsetLeft : 0, right: modeSpace(view) };
+  }),
   o.lineNumbers ? numbers : [],
   o.highlightLine ? highlightActiveLine() : [],
   EditorState.tabSize.of(o.tabSize),
@@ -282,15 +284,27 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
     });
 
   const view = new EditorView({ state: state(''), parent });
+  // Let CodeMirror handle clicks and drags in both blank margins. WebKit
+  // otherwise focuses the scroller when the text column is far away.
+  const scroll = view.scrollDOM;
+  scroll.addEventListener('mousedown', (event) => {
+    if (event.target !== scroll || event.button !== 0 || event.defaultPrevented) return;
+    const { left, top } = scroll.getBoundingClientRect();
+    if (event.clientX - left >= scroll.clientWidth || event.clientY - top >= scroll.clientHeight) return;
+    if (!view.contentDOM.dispatchEvent(new MouseEvent('mousedown', event))) event.preventDefault();
+  });
+
   // Redraw both layers when glyphs move without resizing the editor. A
   // measure request alone misses e.g. letter spacing and a fixed column.
   onSettingChange((key) => {
     if (!layoutKeys.includes(key)) return;
-    // A selection transaction would also re-center typewriter mode when
-    // the reader has deliberately scrolled away.
     if (visibleCaret(view)) {
       view.dispatch({ selection: view.state.selection, scrollIntoView: true });
-    } else if (key === 'paddingY' && view.scrollDOM.scrollTop > view.documentPadding.top) {
+      return;
+    }
+    // The visible part of a selection can move even if its head is offscreen.
+    if (!view.state.selection.main.empty) view.dispatch({ selection: view.state.selection });
+    if (key === 'paddingY' && view.scrollDOM.scrollTop > view.documentPadding.top) {
       // CodeMirror anchors lines relative to the document, excluding its inset.
       const before = view.documentPadding.top;
       view.requestMeasure({

@@ -34,23 +34,35 @@ body > #preview {
 /* Keep the scrollbar at the edge and count the button towards the inset. */
 body > #editor .cm-scroller,
 body > #preview {
-  padding-inline: var(--scroll-start, var(--inset)) max(var(--inset), var(--mode-space));
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  --left-inset: var(--scroll-start, var(--inset));
+  --right-inset: max(var(--inset), var(--mode-space));
+  padding-inline: var(--left-inset) var(--right-inset);
+  /* WebKit can reserve less than the scrollbar width on a short page. */
+  --available: calc(100vw - var(--scrollbar, 0px) - var(--left-inset) - var(--right-inset));
+  --scroll-gap: max(0px, 100% - var(--available));
+}
+
+body > #preview > div {
+  width: min(100%, var(--available));
+  position: relative;
+  right: calc(var(--scroll-gap) / 2);
 }
 
 /* Center the gutter and column independently of overflowing lines. When
    --column-width is none the implicit columns fill the scroller instead. */
 body > #editor .cm-scroller {
   display: grid !important;
-  overflow-y: scroll;
   grid-template-rows: 100%;
-  grid-template-columns: minmax(0, 1fr) max-content minmax(0, var(--column-width)) minmax(2px, 1fr);
-  grid-auto-columns: 0 max-content minmax(0, 1fr) 2px;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, var(--column-width)) minmax(2px, 1fr) var(--scroll-gap);
+  grid-auto-columns: 0 max-content minmax(0, 1fr) 2px var(--scroll-gap);
 }
 
-/* Leave room for the caret without taking a character from a fixed column. */
+/* Keep the last two tracks for the caret and any missing scrollbar gutter. */
 body > #editor .cm-scroller::after {
   content: '';
-  grid-area: 1 / 4;
+  grid-area: 1 / 5;
   pointer-events: none;
 }
 
@@ -119,6 +131,15 @@ body > #mode::before {
 
 body > #mode[hidden] {
   display: none;
+}
+
+body > #scrollbar {
+  position: fixed;
+  width: 64px;
+  height: 0;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  visibility: hidden;
 }
 
 body:not(.viewing) > #editor:has(> .cm-editor > .cm-panels-top) ~ #mode {

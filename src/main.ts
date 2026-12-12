@@ -103,7 +103,7 @@ async function toggleView(): Promise<void> {
   closePanels();
   if (!preview) {
     loadingView = !loadingView;
-    if (!loadingView) return;
+    if (!loadingView) return editor.view.focus();
     const { doc } = editor.view.state;
     preview = await import('./preview');
     if (!loadingView) return;
@@ -111,8 +111,6 @@ async function toggleView(): Promise<void> {
     if (doc !== editor.view.state.doc) return;
   }
   await preview.toggleView(source);
-  const pane = document.querySelector('body > #preview');
-  if (pane) scrollbars?.observe(pane);
 }
 
 async function setView(on: boolean): Promise<void> {
@@ -159,15 +157,17 @@ modeButton.addEventListener('wheel', (event) => {
 }, { passive: true });
 document.body.append(modeButton);
 
-// Classic scrollbars take space inside the active scroller. Follow its
-// size without measuring it on every keystroke or covering the scroll thumb.
-const scrollbars = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => {
-  for (const { target } of entries) {
-    const width = target.clientWidth;
-    if (width) modeButton.style.setProperty('--scrollbar', `${innerWidth - width}px`);
-  }
-});
-scrollbars?.observe(editor.view.scrollDOM);
+// WebKit can leave the gutter empty until a page overflows. Measure the
+// system scrollbar independently so the button stays put in both modes.
+if (typeof ResizeObserver !== 'undefined') {
+  const bar = document.createElement('span');
+  bar.id = 'scrollbar';
+  document.body.append(bar);
+  new ResizeObserver(() => {
+    const width = bar.offsetWidth - bar.clientWidth;
+    document.body.style.setProperty('--scrollbar', width ? `${width}px` : '');
+  }).observe(bar);
+}
 
 async function showStatus(): Promise<void> {
   (status ??= await import('./status')).setStatus(source, settings().statusLine);

@@ -96,11 +96,12 @@ export const focusMode: Extension = [
 /** Typewriter scrolling: the line with the cursor stays in the middle of the
     window while typing and moving with the keyboard. A click doesn't jump. */
 export const typewriter: Extension = [
-  EditorState.transactionExtender.of((tr) =>
-    (tr.docChanged || tr.selection) && !tr.isUserEvent('select.pointer')
-      ? { effects: EditorView.scrollIntoView(tr.newSelection.main.head, { y: 'center' }) }
-      : null,
-  ),
+  EditorState.transactionExtender.of((tr) => {
+    // Repainting the same selection after a layout change needn't move the reader.
+    const move = tr.selection && (tr.scrollIntoView || tr.selection !== tr.startState.selection);
+    if ((!tr.docChanged && !move) || tr.isUserEvent('select.pointer')) return null;
+    return { effects: EditorView.scrollIntoView(tr.newSelection.main.head, { y: 'center' }) };
+  }),
   // Room above the first line and below the last, so they can reach the middle too.
   EditorView.theme({ '.cm-content': { paddingTop: '45vh !important', paddingBottom: '50vh !important' } }),
 ];

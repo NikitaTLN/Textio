@@ -81,8 +81,12 @@ body > #editor .cm-search input[type='checkbox'] {
   cursor: pointer;
 }
 
+body > #editor .cm-panels-top:has(> .cm-search) ~ .cm-scroller .cm-dim:has(.cm-searchMatch) {
+  opacity: 1;
+}
+
 body > #editor .cm-searchMatch {
-  background-color: color-mix(in srgb, var(--accent) 18%, var(--background));
+  background-color: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 /* A match can wrap syntax spans with their own foreground colors. */

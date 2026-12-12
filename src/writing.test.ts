@@ -127,5 +127,7 @@ test('typewriter scrolling centers the cursor on typing and keyboard moves, not 
   expect(centers({ changes: { from: 0, insert: 'x' } })).toBe(true);
   expect(centers({ selection: { anchor: 5 }, userEvent: 'select' })).toBe(true);
   expect(centers({ selection: { anchor: 5 }, userEvent: 'select.pointer' })).toBe(false);
+  expect(centers({ selection: typed.selection })).toBe(false);
+  expect(centers({ selection: typed.selection, scrollIntoView: true })).toBe(true);
   expect(centers({})).toBe(false);
 });

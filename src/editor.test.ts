@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { EditorView } from '@codemirror/view';
+import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { getCM, Vim, vim } from '@replit/codemirror-vim';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createEditor, type Editor } from './editor';
@@ -29,8 +29,62 @@ test('only nearby cursor moves use smooth scrolling in a long document', () => {
   expect(view.scrollDOM.style.scrollBehavior).toBe('auto');
 });
 
-test('a zoomed line step glides but a large jump within a short line snaps', async () => {
-  Range.prototype.getClientRects = vi.fn(() => [] as unknown as DOMRectList);
+test.each([false, true])('typing in a scrolled line reserves only the sticky gutter until Home (numbers = %s)', (lineNumbers) => {
+  const { view } = editor;
+  editor.setOptions({ ...defaults, wordWrap: false, lineNumbers });
+  editor.setDoc('Short line\n' + 'w'.repeat(225), 90);
+  vi.spyOn(view.contentDOM, 'offsetLeft', 'get').mockReturnValue(530);
+  const gutter = view.scrollDOM.querySelector<HTMLElement>('.cm-gutters');
+  if (gutter) vi.spyOn(gutter, 'offsetWidth', 'get').mockReturnValue(48);
+  view.scrollDOM.scrollLeft = 1289;
+  const margin = () => Math.max(...view.state.facet(EditorView.scrollMargins).map((get) => get(view)?.left ?? 0));
+  view.dispatch(view.state.replaceSelection('x'));
+  expect(margin()).toBe(lineNumbers ? 48 : 0);
+  view.dispatch({ selection: { anchor: view.state.doc.line(2).from }, scrollIntoView: true });
+  expect(margin()).toBe(530);
+});
+
+test('the caret clears the corner button whether or not WebKit reserved a scrollbar gutter', ({ onTestFinished }) => {
+  const { view } = editor;
+  editor.setOptions({ ...defaults, wordWrap: false });
+  const width = vi.spyOn(view.scrollDOM, 'clientWidth', 'get');
+  const right = () => Math.max(...view.state.facet(EditorView.scrollMargins).map((get) => get(view)?.right ?? 0));
+  document.body.style.setProperty('--scrollbar', '17px');
+  onTestFinished(() => { document.body.style.removeProperty('--scrollbar'); });
+  width.mockReturnValue(innerWidth);
+  expect(right()).toBe(53);
+  width.mockReturnValue(innerWidth - 17);
+  expect(right()).toBe(36);
+});
+
+test('blank margins start CodeMirror selections and leave scrollbars and gutters alone', () => {
+  editor.setOptions({ ...defaults, lineNumbers: true });
+  editor.setDoc('First\nLast');
+  const { view } = editor;
+  const scroll = view.scrollDOM;
+  vi.spyOn(scroll, 'clientWidth', 'get').mockReturnValue(965);
+  vi.spyOn(scroll, 'clientHeight', 'get').mockReturnValue(525);
+  vi.spyOn(view, 'posAndSideAtCoords').mockImplementation(({ x }) => x > 500 ? { pos: 10, assoc: -1 } : { pos: 6, assoc: 1 });
+  const down = (x: number, y: number, target: Element = scroll) => target.dispatchEvent(
+    new MouseEvent('mousedown', { clientX: x, clientY: y, detail: 1, bubbles: true, cancelable: true }),
+  );
+  expect(down(975, 75)).toBe(true);
+  expect(down(110, 536)).toBe(true);
+  expect(down(110, 75, scroll.querySelector('.cm-gutter')!)).toBe(true);
+  expect(view.state.selection.main.head).toBe(0);
+  expect(down(940, 75)).toBe(false);
+  expect(view.hasFocus).toBe(true);
+  expect(view.state.selection.main.head).toBe(10);
+  document.dispatchEvent(new MouseEvent('mousemove', { clientX: 42, clientY: 75, buttons: 1 }));
+  document.dispatchEvent(new MouseEvent('mouseup'));
+  expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Last');
+});
+
+test('a zoomed line step glides but a large jump within a short line snaps', async ({ onTestFinished }) => {
+  if (!Object.hasOwn(Range.prototype, 'getClientRects')) {
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+    onTestFinished(() => { Reflect.deleteProperty(Range.prototype, 'getClientRects'); });
+  }
   const { view } = editor;
   editor.setDoc('abc\n' + 'x'.repeat(225));
   view.focus();
@@ -78,6 +132,25 @@ test('a layout change follows a visible typewriter caret but leaves an offscreen
   view.scrollDOM.scrollTop = 0;
   setSetting('paddingX', defaults.paddingX);
   expect(dispatch).toHaveBeenCalledWith({ selection: view.state.selection, scrollIntoView: true });
+});
+
+test('changing glyph spacing redraws a selection without scrolling to its offscreen head', () => {
+  const { view } = editor;
+  editor.setWriting(typewriter);
+  editor.setDoc('Notebook entry\n'.repeat(900));
+  view.dispatch({ selection: { anchor: 4, head: view.state.doc.length } });
+  const { selection } = view.state;
+  const updates: ViewUpdate[] = [];
+  editor.onUpdate((update) => updates.push(update));
+  setSetting('editorLetterSpacing', 3);
+  setSetting('editorLetterSpacing', defaults.editorLetterSpacing);
+  expect(updates).toHaveLength(2);
+  for (const update of updates) {
+    expect(update.selectionSet).toBe(true);
+    expect(update.state.selection).toBe(selection);
+    expect(update.transactions[0]!.scrollIntoView).toBe(false);
+    expect(update.transactions[0]!.effects).toHaveLength(0);
+  }
 });
 
 function resizeFixture(pos: number) {
