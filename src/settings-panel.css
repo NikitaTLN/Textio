@@ -124,27 +124,35 @@
   width: 36px;
   height: 20px;
   margin: 0;
+  padding: 0;
+  border: 1px solid var(--text-muted);
   border-radius: 12px;
   appearance: none;
-  background: var(--border);
+  background: var(--surface);
   cursor: pointer;
+}
+
+:where(body > .panel).settings .switch:focus-visible {
+  outline-offset: 2px;
 }
 
 :where(body > .panel).settings .switch::before {
   display: block;
   width: 16px;
   height: 16px;
-  margin: 2px;
+  margin: 1px;
   border-radius: 50%;
-  background: var(--background);
+  background: var(--text-muted);
   content: '';
 }
 
 :where(body > .panel).settings .switch:checked {
+  border-color: var(--accent);
   background: var(--accent);
 }
 
 :where(body > .panel).settings .switch:checked::before {
+  background: var(--background);
   transform: translateX(16px);
 }
 

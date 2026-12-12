@@ -61,8 +61,11 @@ export function pickFont(options: { title: string; value: string; onPick: (famil
   const rows = el('div', { id: 'font-options', className: 'rows', role: 'listbox', ariaLabel: options.title, hidden: true });
   const spacer = rows.appendChild(el('div', { role: 'presentation' }));
   const status = el('p', { className: 'font-status', role: 'status' }, 'Reading installed fonts…');
-  const sheet = el('div', { className: 'sheet' }, el('header', {}, input, el('label', {}, mono, 'Monospace only')), status, rows);
-  const root = (box = el('div', { className: 'panel font-picker', role: 'dialog', ariaModal: 'true', ariaLabel: options.title }, sheet));
+  const title = el('h2', { id: 'font-picker-title' }, options.title);
+  const sheet = el('div', { className: 'sheet' },
+    el('header', {}, title, input, el('label', {}, mono, 'Monospace only')), status, rows);
+  const root = (box = el('div', { className: 'panel font-picker', role: 'dialog', ariaModal: 'true' }, sheet));
+  root.setAttribute('aria-labelledby', title.id);
 
   let fonts: Font[] | undefined;
   let items: Item[] = [];

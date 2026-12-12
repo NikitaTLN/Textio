@@ -110,6 +110,10 @@
 }
 
 :where(body > .panel).themes .head :disabled {
+  appearance: none;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
   opacity: 1;
   -webkit-text-fill-color: currentColor;
 }

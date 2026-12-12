@@ -74,6 +74,18 @@ test('typing filters, and Enter picks the highlighted font', async () => {
   expect(document.querySelector('.font-picker')).toBeNull();
 });
 
+test.each(['Editor font', 'View font', 'Interface font'])('the %s picker keeps its dialog title while searching', async (title) => {
+  pickFont({ title, value: '', onPick: vi.fn() });
+  await Promise.resolve();
+  const dialog = document.querySelector('.font-picker[role=dialog]')!;
+  const heading = dialog.querySelector('h2')!;
+  expect(dialog.getAttribute('aria-labelledby')).toBe(heading.id);
+  expect(document.activeElement?.getAttribute('role')).toBe('combobox');
+  type('georgia');
+  expect(heading.textContent).toBe(title);
+  expect(options().map((option) => option.textContent)).toEqual(['Georgia']);
+});
+
 test('a name that is not in the list can be used, with a warning unless the system knows it', async () => {
   const onPick = await open();
   type('Hidden Font');

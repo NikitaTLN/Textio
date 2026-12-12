@@ -84,6 +84,10 @@ test('each old default width becomes fluid, preserving custom widths and zero in
   expect(loadSettings({ ...v1, columnWidth: 90, previewWidth: 96 })).toMatchObject({ columnWidth: 90, previewWidth: 96 });
 });
 
+test.each([[80, 0], [0, 80]])('default width migration preserves saved %ipx side and %ipx top padding', (paddingX, paddingY) => {
+  expect(loadSettings({ ...v1, paddingX, paddingY })).toMatchObject({ columnWidth: 0, previewWidth: 0, paddingX, paddingY });
+});
+
 test.each(['columnWidth', 'previewWidth'] as const)('%s accepts full width or a limit from 20 to 400', (key) => {
   expect(defaults[key]).toBe(0);
   for (const width of [0, 20, 72, 400]) expect(valid[key](width)).toBe(true);

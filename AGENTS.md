@@ -61,6 +61,11 @@ Where the build differs from the brief, on the owner's instruction:
 - **Default fonts are named system fonts**, still not bundled: Menlo in the
   editor and Charter in the view on macOS, with equivalents for Windows and
   Linux after them (`systemFonts` in `src/settings.ts`).
+- **Fluid width by default.** The editor and view use the available width
+  independently. A width of `0` means full width in `settings.json`. The
+  migration converts legacy 72-character editor and 68-character view defaults
+  to `0` and preserves saved insets, including 80 px and 0 px. Fresh settings
+  start with 24 px side padding and 32 px top padding.
 - **Vim keys** are a setting (`vimKeys`, off by default), toggled from the
   command palette. `:w`, `:q`, and `:wq` work.
 

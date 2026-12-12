@@ -1,4 +1,8 @@
 /* Keep CodeMirror's search panel, including its keyboard shortcuts. */
+body > #editor .cm-panels-top:has(> .cm-search) {
+  z-index: 1;
+}
+
 body > #editor .cm-search {
   display: grid;
   grid-template-columns: minmax(120px, 320px) repeat(6, max-content);
@@ -78,7 +82,13 @@ body > #editor .cm-search input[type='checkbox'] {
 }
 
 body > #editor .cm-searchMatch {
-  background-color: color-mix(in srgb, var(--accent) 18%, transparent);
+  background-color: color-mix(in srgb, var(--accent) 18%, var(--background));
+}
+
+/* A match can wrap syntax spans with their own foreground colors. */
+body > #editor .cm-searchMatch,
+body > #editor .cm-searchMatch span {
+  color: var(--text);
 }
 
 body > #editor .cm-searchMatch-selected {
@@ -105,7 +115,7 @@ body > #editor .cm-searchMatch-selected {
   }
 
   body > #editor .cm-search label {
-    grid-row: 3;
+    grid-row: 2;
     justify-self: start;
   }
 

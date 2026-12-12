@@ -14,10 +14,19 @@
 
 :where(body > .panel).font-picker header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   padding: 4px 12px 4px 4px;
   border-bottom: 1px solid var(--border);
+}
+
+:where(body > .panel).font-picker h2 {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 4px 8px 0;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 :where(body > .panel).font-picker input[type='text'] {
@@ -104,7 +113,6 @@
 
 @media (max-width: 400px) {
   :where(body > .panel).font-picker header {
-    flex-wrap: wrap;
     padding: 4px 8px 8px;
   }
 

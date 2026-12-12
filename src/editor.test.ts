@@ -105,3 +105,22 @@ test('Find and Replace share a single panel and closing it returns focus to the 
   expect(document.activeElement).toBe(editor.view.contentDOM);
   expect(document.querySelector('.cm-search')).toBeNull();
 });
+
+test('Find presents its filters before replacement and supports regex replacement', () => {
+  editor.setDoc('item 12, item 34');
+  find(editor);
+  const bar = document.querySelector('.cm-search')!;
+  const controls = [...bar.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')];
+  expect(controls.map((control) => control.name)).toEqual([
+    'search', 'next', 'prev', 'select', 'case', 're', 'word', 'replace', 'replace', 'replaceAll', 'close',
+  ]);
+  expect(controls.every((control) => control.tabIndex === 0)).toBe(true);
+
+  const search = bar.querySelector<HTMLInputElement>('input[name=search]')!;
+  const replace = bar.querySelector<HTMLInputElement>('input[name=replace]')!;
+  search.value = String.raw`item (\d+)`;
+  replace.value = 'entry $1';
+  bar.querySelector<HTMLInputElement>('input[name=re]')!.click();
+  bar.querySelector<HTMLButtonElement>('button[name=replaceAll]')!.click();
+  expect(editor.view.state.doc.toString()).toBe('entry 12, entry 34');
+});

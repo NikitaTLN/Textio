@@ -40,13 +40,18 @@ test('a custom theme can be assigned to the slot for its edited type', async () 
   );
   try {
     await toggleThemes(vi.fn());
+    const name = () => document.querySelector<HTMLInputElement>('.themes input[aria-label="Theme name"]')!;
+    const themeType = () => document.querySelector<HTMLSelectElement>('.themes select[aria-label="Theme type"]')!;
+    expect(name().disabled).toBe(true);
+    expect(themeType().disabled).toBe(true);
     const buttons = () => [...document.querySelectorAll<HTMLButtonElement>('.themes .buttons button')];
     buttons().find((button) => button.textContent === 'Duplicate')!.click();
     const type = await vi.waitFor(() => {
-      const field = document.querySelector<HTMLSelectElement>('.themes select[aria-label="Theme type"]:enabled');
-      expect(field).not.toBeNull();
-      return field!;
+      const field = themeType();
+      expect(field.disabled).toBe(false);
+      return field;
     });
+    expect(name().disabled).toBe(false);
     type.value = 'dark';
     type.dispatchEvent(new Event('change'));
 
