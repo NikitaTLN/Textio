@@ -1,0 +1,107 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**']
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    # Release events run on tag refs. Dispatch on main for the Pages environment.
+    if: github.repository == 'NikitaTLN/Textio' && github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Refresh Pages on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/dispatches" -f ref=main
+
+  build:
+    if: github.repository == 'NikitaTLN/Textio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.stage.outputs.ready }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the site from main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          sparse-checkout: /site/
+          sparse-checkout-cone-mode: false
+
+      - name: Stage the site and verify release downloads
+        id: stage
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            releases=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq length)
+            if [[ "$releases" == 0 ]]; then
+              echo "Waiting for the first stable release before publishing the site."
+              exit 0
+            fi
+          fi
+          publish="$RUNNER_TEMP/textio-pages"
+          if [[ ! -s site/index.html || -n "$(find site -type l -print -quit)" ]]; then
+            echo "::error::site/ needs a nonempty index.html and must contain only regular files and directories."
+            exit 1
+          fi
+          mkdir "$publish"
+          cp -R site/. "$publish/"
+          mkdir "$publish/downloads"
+          cd "$publish/downloads"
+
+          windows=Textio-Windows-x64-Setup.exe
+          macos=Textio-macOS-arm64.dmg
+          manifest=SHA256SUMS.txt
+          gh release download --repo "$GITHUB_REPOSITORY" \
+            --pattern "$windows" --pattern "$macos" --pattern "$manifest"
+          if [[ ! -s "$windows" || ! -s "$macos" || ! -s "$manifest" ]]; then
+            echo "::error::The latest stable release needs both installers and SHA256SUMS.txt."
+            exit 1
+          fi
+
+          # Compare the complete manifest without using its filenames as paths.
+          expected=$(sha256sum "$windows" "$macos" | LC_ALL=C sort)
+          actual=$(LC_ALL=C sort "$manifest")
+          if [[ "$expected" != "$actual" ]]; then
+            echo "::error::SHA256SUMS.txt must match both installers by exact filename."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the complete Pages artifact
+        if: steps.stage.outputs.ready == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ runner.temp }}/textio-pages
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -80,55 +80,60 @@ pub fn from_url(url: &tauri::Url) -> Option<Value> {
 mod tests {
     use super::*;
 
-    fn parse_in(cwd: &str, args: &[&str]) -> Result<Cli, Exit> {
-        parse(args.iter().map(|arg| arg.to_string()), Path::new(cwd))
+    fn cwd() -> &'static Path {
+        Path::new(if cfg!(windows) { r"C:\home\me" } else { "/home/me" })
+    }
+
+    fn parse_args(args: &[&str]) -> Result<Cli, Exit> {
+        parse(args.iter().map(|arg| arg.to_string()), cwd())
     }
 
     #[test]
     fn no_arguments_just_start_the_app() {
-        assert_eq!(parse_in("/home/me", &[]), Ok(Cli::default()));
+        assert_eq!(parse_args(&[]), Ok(Cli::default()));
     }
 
     #[test]
     fn a_file_is_opened_relative_to_the_current_folder() {
-        let cli = parse_in("/home/me", &["notes/todo.md"]).unwrap();
-        assert_eq!(cli.open, Some(json!({ "path": "/home/me/notes/todo.md", "view": false })));
-        let cli = parse_in("/home/me", &["/tmp/a.md"]).unwrap();
-        assert_eq!(cli.open, Some(json!({ "path": "/tmp/a.md", "view": false })));
+        let cli = parse_args(&["notes/todo.md"]).unwrap();
+        assert_eq!(cli.open, Some(json!({ "path": cwd().join("notes/todo.md"), "view": false })));
+        let absolute = if cfg!(windows) { r"D:\tmp\a.md" } else { "/tmp/a.md" };
+        let cli = parse_args(&[absolute]).unwrap();
+        assert_eq!(cli.open, Some(json!({ "path": absolute, "view": false })));
     }
 
     #[test]
     fn view_can_come_before_or_after_the_file() {
         for args in [["--view", "a.md"], ["a.md", "-v"]] {
-            assert_eq!(parse_in("/d", &args).unwrap().open, Some(json!({ "path": "/d/a.md", "view": true })));
+            assert_eq!(parse_args(&args).unwrap().open, Some(json!({ "path": cwd().join("a.md"), "view": true })));
         }
     }
 
     #[test]
     fn a_file_named_like_an_option_goes_after_two_dashes() {
-        let cli = parse_in("/d", &["--", "--view"]).unwrap();
-        assert_eq!(cli.open, Some(json!({ "path": "/d/--view", "view": false })));
+        let cli = parse_args(&["--", "--view"]).unwrap();
+        assert_eq!(cli.open, Some(json!({ "path": cwd().join("--view"), "view": false })));
     }
 
     #[test]
     fn help_version_and_mistakes_exit_instead_of_starting() {
-        assert!(matches!(parse_in("/d", &["--help"]), Err(Exit(text, 0)) if text.contains("Usage: textio")));
-        assert!(matches!(parse_in("/d", &["-V"]), Err(Exit(text, 0)) if text.starts_with("textio ")));
-        assert!(matches!(parse_in("/d", &["--nope"]), Err(Exit(text, 2)) if text.contains("unknown option --nope")));
-        assert!(matches!(parse_in("/d", &["a.md", "b.md"]), Err(Exit(_, 2))));
+        assert!(matches!(parse_args(&["--help"]), Err(Exit(text, 0)) if text.contains("Usage: textio")));
+        assert!(matches!(parse_args(&["-V"]), Err(Exit(text, 0)) if text.starts_with("textio ")));
+        assert!(matches!(parse_args(&["--nope"]), Err(Exit(text, 2)) if text.contains("unknown option --nope")));
+        assert!(matches!(parse_args(&["a.md", "b.md"]), Err(Exit(_, 2))));
     }
 
     #[test]
     fn the_flags_textio_passes_to_itself_are_understood() {
-        let cli = parse_in("/d", &["--measure-startup", "--await-open"]).unwrap();
+        let cli = parse_args(&["--measure-startup", "--await-open"]).unwrap();
         assert!(cli.measure && cli.await_open && cli.open.is_none());
     }
 
     #[test]
     fn a_request_survives_the_trip_through_a_link() {
         for request in [
-            json!({ "path": "/home/me/My notes/día 1 100%.md", "view": true }),
-            json!({ "path": "/tmp/new file?.md", "view": false }),
+            json!({ "path": cwd().join("My notes").join("día 1 100%.md"), "view": true }),
+            json!({ "path": cwd().join("new file?.md"), "view": false }),
         ] {
             let url = to_url(&request).unwrap();
             assert!(url.starts_with("textio:///"), "{url}");
@@ -138,8 +143,9 @@ mod tests {
 
     #[test]
     fn a_file_dropped_on_the_app_opens_in_the_editor() {
-        let url = tauri::Url::parse("file:///home/me/a%20b.md").unwrap();
-        assert_eq!(from_url(&url), Some(json!({ "path": "/home/me/a b.md", "view": false })));
+        let file = if cfg!(windows) { "file:///C:/home/me/a%20b.md" } else { "file:///home/me/a%20b.md" };
+        let url = tauri::Url::parse(file).unwrap();
+        assert_eq!(from_url(&url), Some(json!({ "path": cwd().join("a b.md"), "view": false })));
         assert_eq!(from_url(&tauri::Url::parse("https://example.com/a.md").unwrap()), None);
     }
 }
