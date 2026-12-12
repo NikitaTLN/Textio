@@ -281,16 +281,16 @@ export async function toggleThemes(preview: (theme: Theme) => void): Promise<voi
     }
     show(theme);
 
-    const slot = theme.type === 'light' ? 'lightTheme' : 'darkTheme';
+    const slot = () => theme.type === 'light' ? 'lightTheme' : 'darkTheme';
     const use = el('button', { className: 'panel-control' });
     const showUse = () => {
-      use.disabled = settings()[slot] === theme.id;
+      use.disabled = settings()[slot()] === theme.id;
       use.textContent = use.disabled ? `Active ${theme.type} theme` : `Use as ${theme.type} theme`;
     };
     showUse();
     use.onclick = () => {
       flushEdits();
-      setSetting(slot, theme.id);
+      setSetting(slot(), theme.id);
       showUse();
     };
     const duplicate = el('button', { className: 'panel-control' }, 'Duplicate');
@@ -339,7 +339,7 @@ export async function toggleThemes(preview: (theme: Theme) => void): Promise<voi
     const rows = groups.flatMap(([title, group]) => [
       el('h3', {}, title),
       ...group.map(([token, label]) => {
-        const picker = el('input', { type: 'color', value: theme.colors[token]!, disabled: entry.builtin, ariaLabel: `${title} ${label.toLowerCase()} color` });
+        const picker = el('input', { className: 'panel-control', type: 'color', value: theme.colors[token]!, disabled: entry.builtin, ariaLabel: `${title} ${label.toLowerCase()} color` });
         const hex = el('input', { className: 'panel-control', type: 'text', value: theme.colors[token]!, readOnly: entry.builtin,
           tabIndex: entry.builtin ? -1 : 0, maxLength: 7, spellcheck: false, ariaLabel: `${title} ${label.toLowerCase()} hex` });
         const ratio = el('output');
@@ -395,7 +395,7 @@ export async function toggleThemes(preview: (theme: Theme) => void): Promise<voi
   overlay.onmousedown = (e) => {
     if (e.target === overlay) closeThemes();
   };
-  const untrap = trapKeys(sheet, closeThemes);
+  const untrap = trapKeys(overlay, closeThemes);
   release = () => {
     untrap();
     restoreFocus(before);

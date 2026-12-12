@@ -291,7 +291,7 @@ export function toggleSettings(host: PanelHost): void {
   root.onmousedown = (e) => {
     if (e.target === root) closeSettings();
   };
-  const untrap = trapKeys(sheet, closeSettings);
+  const untrap = trapKeys(root, closeSettings);
   release = () => {
     untrap();
     restoreFocus(before);

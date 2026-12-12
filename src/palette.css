@@ -1,15 +1,21 @@
-.palette {
+:where(body) > .palette {
+  --palette-top: max(8px, 16vh);
+  --palette-row: 32px;
   position: fixed;
-  inset: max(8px, 16vh) 0 auto;
+  inset: var(--palette-top) 0 auto;
   z-index: 11;
+  display: flex;
+  flex-direction: column;
   width: min(520px, calc(100% - 16px));
+  max-height: calc(100vh - var(--palette-top) - 8px);
   margin-inline: auto;
   color: var(--text);
   font-size: 14px;
 }
 
-.palette input {
+:where(body) > .palette input {
   display: block;
+  flex: none;
   width: calc(100% - 8px);
   height: 36px;
   margin: 4px;
@@ -19,51 +25,55 @@
   background: transparent;
 }
 
-.palette input:focus-visible {
+:where(body) > .palette input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
-.palette input::placeholder {
+:where(body) > .palette input::placeholder {
   color: var(--text-muted);
   opacity: 1;
 }
 
-.palette ul {
-  max-height: min(352px, 60vh);
-  margin: 0;
-  padding: 4px;
+:where(body) > .palette ul {
+  min-height: 0;
+  max-height: min(325px, 60vh);
+  /* Fit whole standard rows plus padding and the top border. */
+  max-height: calc(5px + round(down, min(320px, 60vh - 5px), var(--palette-row)));
+  margin: 0 0 4px;
+  padding: 4px 4px 0;
   border-top: 1px solid var(--border);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scroll-padding-block-start: 4px;
   list-style: none;
 }
 
-.palette li {
+:where(body) > .palette li {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 32px;
+  min-height: var(--palette-row);
   padding: 4px 8px;
   border-radius: 6px;
   cursor: default;
 }
 
-.palette .command-title {
+:where(body) > .palette .command-title {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.palette li[aria-selected='true'] {
+:where(body) > .palette li[aria-selected='true'] {
   background: var(--selection);
 }
 
-.palette li[aria-selected='true'] kbd {
+:where(body) > .palette li[aria-selected='true'] kbd {
   color: var(--text);
 }
 
-.palette .empty {
+:where(body) > .palette .empty {
   margin: 0;
   padding: 8px 12px;
   border-top: 1px solid var(--border);

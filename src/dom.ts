@@ -18,8 +18,8 @@ export function trapKeys(panel: HTMLElement, close: () => void): () => void {
   const onKey = (e: KeyboardEvent) => {
     if ((e.key !== 'Escape' && e.key !== 'Tab') || e.isComposing || e.defaultPrevented) return;
     // Another panel on top, such as the command palette, handles its own keys.
-    const dialogs = document.querySelectorAll('[role="dialog"][aria-modal], .palette');
-    if (!dialogs[dialogs.length - 1]?.contains(panel)) return;
+    const dialogs = document.body.querySelectorAll(':scope > :is(.panel, .palette)[role="dialog"]');
+    if (dialogs[dialogs.length - 1] !== panel) return;
     if (e.key === 'Escape') close();
     else {
       const stops = Array.from(panel.querySelectorAll<HTMLElement>(

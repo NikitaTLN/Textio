@@ -1,4 +1,4 @@
-.settings .sheet {
+:where(body > .panel).settings .sheet {
   display: grid;
   grid-template-columns: 144px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
@@ -6,7 +6,7 @@
   height: min(560px, 100%);
 }
 
-.settings nav {
+:where(body > .panel).settings nav {
   grid-row: 1 / -1;
   display: flex;
   flex-direction: column;
@@ -16,7 +16,7 @@
   border-right: 1px solid var(--border);
 }
 
-.settings nav button {
+:where(body > .panel).settings nav button {
   flex: none;
   min-height: 32px;
   padding: 4px 8px;
@@ -27,17 +27,17 @@
   text-align: left;
 }
 
-.settings nav button:hover,
-.settings nav button[aria-current] {
+:where(body > .panel).settings nav button:hover,
+:where(body > .panel).settings nav button[aria-current] {
   background: var(--selection);
   color: var(--text);
 }
 
-.settings nav button[aria-current] {
+:where(body > .panel).settings nav button[aria-current] {
   font-weight: 600;
 }
 
-.settings header {
+:where(body > .panel).settings header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -46,19 +46,19 @@
   border-bottom: 1px solid var(--border);
 }
 
-.settings h2 {
+:where(body > .panel).settings h2 {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
 }
 
-.settings section {
+:where(body > .panel).settings section {
   padding: 0 20px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.settings .row {
+:where(body > .panel).settings .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 60%);
   align-items: center;
@@ -68,16 +68,16 @@
   border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 }
 
-.settings .row > :last-child {
+:where(body > .panel).settings .row > :last-child {
   justify-self: end;
   max-width: 100%;
 }
 
-.settings .row > select {
+:where(body > .panel).settings .row > select {
   max-width: min(100%, 200px);
 }
 
-.settings :is(.with-unit, .width-choice, .keys) {
+:where(body > .panel).settings :is(.with-unit, .width-choice, .keys) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -85,21 +85,21 @@
   gap: 4px 8px;
 }
 
-.settings .with-unit {
+:where(body > .panel).settings .with-unit {
   color: var(--text-muted);
 }
 
-.settings .with-unit[hidden] {
+:where(body > .panel).settings .with-unit[hidden] {
   display: none;
 }
 
-.settings input[type='number'] {
+:where(body > .panel).settings input[type='number'] {
   width: 64px;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 
-.settings .font-choice {
+:where(body > .panel).settings .font-choice {
   display: grid;
   justify-items: end;
   gap: 4px;
@@ -108,19 +108,19 @@
   text-align: right;
 }
 
-.settings .font {
+:where(body > .panel).settings .font {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.settings small {
+:where(body > .panel).settings small {
   color: var(--text-muted);
   font-size: 12px;
 }
 
-.settings .switch {
+:where(body > .panel).settings .switch {
   width: 36px;
   height: 20px;
   margin: 0;
@@ -130,7 +130,7 @@
   cursor: pointer;
 }
 
-.settings .switch::before {
+:where(body > .panel).settings .switch::before {
   display: block;
   width: 16px;
   height: 16px;
@@ -140,25 +140,25 @@
   content: '';
 }
 
-.settings .switch:checked {
+:where(body > .panel).settings .switch:checked {
   background: var(--accent);
 }
 
-.settings .switch:checked::before {
+:where(body > .panel).settings .switch:checked::before {
   transform: translateX(16px);
 }
 
-.settings .reset {
+:where(body > .panel).settings .reset {
   margin-top: 16px;
 }
 
 @media (max-width: 560px) {
-  .settings .sheet {
+  :where(body > .panel).settings .sheet {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
   }
 
-  .settings nav {
+  :where(body > .panel).settings nav {
     grid-row: auto;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -167,35 +167,35 @@
     border-bottom: 1px solid var(--border);
   }
 
-  .settings nav button {
+  :where(body > .panel).settings nav button {
     text-align: center;
   }
 
-  .settings header,
-  .settings section {
+  :where(body > .panel).settings header,
+  :where(body > .panel).settings section {
     padding-inline: 12px;
   }
 
-  .settings header {
+  :where(body > .panel).settings header {
     padding-block: 4px;
   }
 }
 
 @media (max-width: 400px) {
-  .settings .row {
+  :where(body > .panel).settings .row {
     grid-template-columns: minmax(0, 1fr) minmax(36px, 58%);
   }
 
-  .settings .width-row {
+  :where(body > .panel).settings .width-row {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .settings .width-row > .width-choice {
+  :where(body > .panel).settings .width-row > .width-choice {
     justify-self: start;
     justify-content: start;
   }
 
-  .settings .font-choice {
+  :where(body > .panel).settings .font-choice {
     width: 144px;
   }
 }

@@ -1,18 +1,18 @@
-.font-picker {
+:where(body > .panel).font-picker {
   z-index: 10;
   place-items: start center;
   padding-top: max(8px, 12vh);
   background: transparent;
 }
 
-.font-picker .sheet {
+:where(body > .panel).font-picker .sheet {
   display: flex;
   flex-direction: column;
   width: min(460px, 100%);
   max-height: 100%;
 }
 
-.font-picker header {
+:where(body > .panel).font-picker header {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -20,7 +20,7 @@
   border-bottom: 1px solid var(--border);
 }
 
-.font-picker input[type='text'] {
+:where(body > .panel).font-picker input[type='text'] {
   flex: 1;
   min-width: 0;
   min-height: 36px;
@@ -30,12 +30,12 @@
   background: transparent;
 }
 
-.font-picker input::placeholder {
+:where(body > .panel).font-picker input::placeholder {
   color: var(--text-muted);
   opacity: 1;
 }
 
-.font-picker label {
+:where(body > .panel).font-picker label {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -44,18 +44,18 @@
   white-space: nowrap;
 }
 
-.font-picker input[type='checkbox'] {
+:where(body > .panel).font-picker input[type='checkbox'] {
   margin: 0;
   accent-color: var(--accent);
 }
 
-.font-picker .font-status {
+:where(body > .panel).font-picker .font-status {
   margin: 0;
   padding: 8px 12px;
   color: var(--text-muted);
 }
 
-.font-picker .rows {
+:where(body > .panel).font-picker .rows {
   position: relative;
   height: min(320px, 52vh);
   min-height: 0;
@@ -63,11 +63,11 @@
   overscroll-behavior: contain;
 }
 
-.font-picker .rows > div {
+:where(body > .panel).font-picker .rows > div {
   position: relative;
 }
 
-.font-picker [role='option'] {
+:where(body > .panel).font-picker [role='option'] {
   position: absolute;
   inset-inline: 4px;
   display: flex;
@@ -81,38 +81,38 @@
   cursor: default;
 }
 
-.font-picker .font-name {
+:where(body > .panel).font-picker .font-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.font-picker [aria-selected='true'] {
+:where(body > .panel).font-picker [aria-selected='true'] {
   background: var(--selection);
 }
 
-.font-picker small {
+:where(body > .panel).font-picker small {
   flex: none;
   color: var(--text-muted);
   font-size: 12px;
 }
 
-.font-picker [aria-selected='true'] small,
-.font-picker small.current {
+:where(body > .panel).font-picker [aria-selected='true'] small,
+:where(body > .panel).font-picker small.current {
   color: var(--text);
 }
 
 @media (max-width: 400px) {
-  .font-picker header {
+  :where(body > .panel).font-picker header {
     flex-wrap: wrap;
     padding: 4px 8px 8px;
   }
 
-  .font-picker input[type='text'] {
+  :where(body > .panel).font-picker input[type='text'] {
     flex-basis: 100%;
   }
 
-  .font-picker label {
+  :where(body > .panel).font-picker label {
     margin-inline-start: 8px;
   }
 }

@@ -1,11 +1,11 @@
-.themes .sheet {
+:where(body > .panel).themes .sheet {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   width: min(1040px, 100%);
   height: min(660px, 100%);
 }
 
-.themes header {
+:where(body > .panel).themes header {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -13,7 +13,7 @@
   border-bottom: 1px solid var(--border);
 }
 
-.themes h2 {
+:where(body > .panel).themes h2 {
   flex: 1;
   margin: 0;
   font-size: 16px;
@@ -21,13 +21,13 @@
   overflow-wrap: anywhere;
 }
 
-.themes .workspace {
+:where(body > .panel).themes .workspace {
   display: grid;
   grid-template-columns: 152px minmax(0, 1fr) minmax(220px, 33%);
   grid-template-rows: minmax(0, 1fr);
 }
 
-.themes nav {
+:where(body > .panel).themes nav {
   min-height: 0;
   padding: 8px;
   overflow: auto;
@@ -35,13 +35,13 @@
   overscroll-behavior: contain;
 }
 
-.themes ul {
+:where(body > .panel).themes ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.themes li button {
+:where(body > .panel).themes li button {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -55,24 +55,24 @@
   text-align: left;
 }
 
-.themes li button:hover,
-.themes li button[aria-current] {
+:where(body > .panel).themes li button:hover,
+:where(body > .panel).themes li button[aria-current] {
   background: var(--selection);
   color: var(--text);
 }
 
-.themes li button[aria-current] {
+:where(body > .panel).themes li button[aria-current] {
   font-weight: 600;
 }
 
-.themes .theme-name {
+:where(body > .panel).themes .theme-name {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.themes li svg {
+:where(body > .panel).themes li svg {
   flex: none;
   width: 12px;
   height: 12px;
@@ -82,57 +82,57 @@
   stroke-linejoin: round;
 }
 
-.themes .broken {
+:where(body > .panel).themes .broken {
   font-size: 12px;
 }
 
-.themes .theme-picker {
+:where(body > .panel).themes .theme-picker {
   display: none;
 }
 
-.themes .detail,
-.themes .sample {
+:where(body > .panel).themes .detail,
+:where(body > .panel).themes .sample {
   min-width: 0;
   padding: 12px 16px 16px;
   overflow: auto;
   overscroll-behavior: contain;
 }
 
-.themes .head,
-.themes .buttons {
+:where(body > .panel).themes .head,
+:where(body > .panel).themes .buttons {
   display: flex;
   gap: 8px;
 }
 
-.themes .head input {
+:where(body > .panel).themes .head input {
   flex: 1;
   font-weight: 600;
 }
 
-.themes .head :disabled {
+:where(body > .panel).themes .head :disabled {
   opacity: 1;
   -webkit-text-fill-color: currentColor;
 }
 
-.themes .buttons {
+:where(body > .panel).themes .buttons {
   flex-wrap: wrap;
   margin-top: 8px;
 }
 
-.themes .hint {
+:where(body > .panel).themes .hint {
   margin: 8px 0 0;
   color: var(--text-muted);
   font-size: 12px;
 }
 
-.themes .tokens h3 {
+:where(body > .panel).themes .tokens h3 {
   margin: 16px 0 4px;
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 600;
 }
 
-.themes .row {
+:where(body > .panel).themes .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 4ch 28px 76px;
   align-items: center;
@@ -141,88 +141,85 @@
   border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 }
 
-.themes output {
+:where(body > .panel).themes output {
   color: var(--text-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
-.themes output.low {
+:where(body > .panel).themes output.low {
   color: var(--text);
   font-weight: 600;
   text-decoration: underline wavy;
 }
 
-.themes .row input[type='text'] {
+:where(body > .panel).themes .row input[type='text'] {
   width: 100%;
   font-family: var(--editor-font);
   font-size: 12px;
 }
 
-.themes .row input[readonly] {
+:where(body > .panel).themes .row input[readonly] {
   background: transparent;
 }
 
-.themes input[type='color'] {
+:where(body > .panel).themes input[type='color'] {
   width: 28px;
-  height: 24px;
+  height: 28px;
   padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--background);
   opacity: 1;
 }
 
-.themes input[type='color']::-webkit-color-swatch-wrapper {
+:where(body > .panel).themes input[type='color']::-webkit-color-swatch-wrapper {
   padding: 0;
 }
 
-.themes input[type='color']::-webkit-color-swatch {
+:where(body > .panel).themes input[type='color']::-webkit-color-swatch {
   border-radius: 3px;
   border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
 }
 
-.themes input[type='color']::-moz-color-swatch {
+:where(body > .panel).themes input[type='color']::-moz-color-swatch {
   border-radius: 3px;
   border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
 }
 
 /* The sample has its own theme colors, so it can show an inactive theme. */
-.themes .sample {
+:where(body > .panel).themes .sample {
   border-left: 1px solid var(--border);
   font-size: 12px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
-.themes .sample > * + * {
+:where(body > .panel).themes .sample > * + * {
   margin-top: 16px;
 }
 
-.themes .sample-editor,
-.themes .sample pre {
+:where(body > .panel).themes .sample-editor,
+:where(body > .panel).themes .sample pre {
   font-family: var(--editor-font);
 }
 
-.themes .sample pre {
+:where(body > .panel).themes .sample pre {
   margin: 8px 0 0;
   white-space: pre-wrap;
 }
 
-.themes .sample-view pre {
+:where(body > .panel).themes .sample-view pre {
   padding: 8px;
   border-radius: 6px;
 }
 
-.themes .caret {
+:where(body > .panel).themes .caret {
   display: inline-block;
   width: 2px;
   height: 1.1em;
   vertical-align: text-bottom;
 }
 
-.themes .sample-chrome {
+:where(body > .panel).themes .sample-chrome {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -232,104 +229,104 @@
   border-radius: 6px;
 }
 
-.themes .sample-view {
+:where(body > .panel).themes .sample-view {
   font-family: var(--preview-font);
   font-size: 14px;
 }
 
-.themes .sample-view :is(h3, p, blockquote, table) {
+:where(body > .panel).themes .sample-view :is(h3, p, blockquote, pre, table) {
   margin: 0 0 8px;
 }
 
-.themes .sample-view h3 {
+:where(body > .panel).themes .sample-view h3 {
   font-size: 1.25em;
 }
 
-.themes .sample-view a {
+:where(body > .panel).themes .sample-view a {
   text-decoration: underline;
 }
 
-.themes .sample-view code {
+:where(body > .panel).themes .sample-view code {
   padding: 1px 4px;
   border-radius: 4px;
   font-family: var(--editor-font);
   font-size: 0.88em;
 }
 
-.themes .sample-view blockquote {
+:where(body > .panel).themes .sample-view blockquote {
   padding-left: 8px;
   border-left: 3px solid;
 }
 
-.themes .sample-view table {
+:where(body > .panel).themes .sample-view table {
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
 }
 
-.themes .sample-view td {
+:where(body > .panel).themes .sample-view td {
   padding: 4px 8px;
   border: 1px solid;
 }
 
-.themes .sample-view hr {
+:where(body > .panel).themes .sample-view hr {
   height: 1px;
   margin: 8px 0 0;
   border: 0;
 }
 
 @media (max-width: 800px) {
-  .themes .workspace {
+  :where(body > .panel).themes .workspace {
     grid-template-columns: minmax(0, 1fr) minmax(0, 40%);
     grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .themes nav {
+  :where(body > .panel).themes nav {
     grid-column: 1 / -1;
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
 
-  .themes ul {
+  :where(body > .panel).themes ul {
     display: none;
   }
 
-  .themes .theme-picker {
+  :where(body > .panel).themes .theme-picker {
     display: block;
     width: 100%;
   }
 }
 
 @media (max-width: 540px) {
-  .themes .workspace {
+  :where(body > .panel).themes .workspace {
     display: block;
     overflow-y: auto;
   }
 
-  .themes nav {
+  :where(body > .panel).themes nav {
     position: sticky;
     top: 0;
     z-index: 1;
     background: var(--surface);
   }
 
-  .themes .detail,
-  .themes .sample {
+  :where(body > .panel).themes .detail,
+  :where(body > .panel).themes .sample {
     overflow: visible;
   }
 
-  .themes .sample {
+  :where(body > .panel).themes .sample {
     border-left: 0;
     border-top: 1px solid var(--border);
   }
 
-  .themes .workspace {
+  :where(body > .panel).themes .workspace {
     scroll-padding-top: 52px;
   }
 }
 
 @media (max-height: 400px) {
-  .themes header {
+  :where(body > .panel).themes header {
     padding-block: 4px;
   }
 }

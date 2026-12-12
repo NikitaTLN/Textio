@@ -156,7 +156,7 @@ export function pickFont(options: { title: string; value: string; onPick: (famil
   };
 
   document.body.append(root);
-  const untrap = trapKeys(sheet, closeFontPicker);
+  const untrap = trapKeys(root, closeFontPicker);
   const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(draw);
   observer?.observe(rows);
   release = () => {
