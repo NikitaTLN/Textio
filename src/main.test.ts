@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
+import { language } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { clearMocks, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { afterAll, expect, test, vi } from 'vitest';
+import { newFile, openFile } from './files';
+import { formatFor } from './formats/registry';
 import { setSetting } from './settings';
 import ink from './themes/ink.json';
 import meadow from './themes/meadow.json';
@@ -10,17 +13,20 @@ import sepia from './themes/sepia.json';
 
 vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setInterval'] });
 vi.stubGlobal('matchMedia', () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {} }));
+Range.prototype.getClientRects = vi.fn(() => [] as unknown as DOMRectList);
 HTMLElement.prototype.scrollTo = vi.fn();
 HTMLElement.prototype.scrollIntoView = vi.fn();
 document.body.innerHTML = '<main id="editor"></main>';
 window.__TEXTIO__ = {
-  settings: { defaultFormat: 'text' },
+  settings: {},
   themes: { light: { ...paper, type: 'light' }, dark: { ...ink, type: 'dark' } },
   session: null, restore: false, open: null, notices: [], measure: false,
 };
 const load = vi.fn();
+const loadMarkdown = vi.spyOn(formatFor(null), 'mode');
 mockWindows('main');
 mockIPC((cmd) => {
+  if (cmd === 'read_file') return '# Opened';
   if (cmd === 'load_theme') return load();
   if (cmd === 'list_themes') return [{ id: 'paper', builtin: true, theme: paper }];
 });
@@ -36,6 +42,37 @@ afterAll(() => {
 function press(key: string, ctrlKey = true): void {
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true, cancelable: true }));
 }
+
+test('Markdown highlighting waits for text and follows documents of the same format', async () => {
+  const view = EditorView.findFromDOM(document.querySelector('.cm-editor')!)!;
+  expect(loadMarkdown).not.toHaveBeenCalled();
+  expect(view.state.facet(language)).toBeNull();
+
+  await openFile('note.md');
+  await vi.dynamicImportSettled();
+  expect(loadMarkdown).toHaveBeenCalledTimes(1);
+  expect(view.state.facet(language)?.name).toBe('markdown');
+
+  setSetting('defaultFormat', 'text');
+  await newFile();
+  expect(view.state.facet(language)).toBeNull();
+  setSetting('defaultFormat', 'markdown');
+  expect(loadMarkdown).toHaveBeenCalledTimes(1);
+
+  view.dispatch(view.state.replaceSelection('# Heading'));
+  view.dispatch(view.state.replaceSelection(' and more'));
+  expect(view.state.doc.toString()).toBe('# Heading and more');
+  await vi.dynamicImportSettled();
+  expect(loadMarkdown).toHaveBeenCalledTimes(2);
+  expect(view.state.facet(language)?.name).toBe('markdown');
+
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length } });
+  view.dispatch(view.state.replaceSelection('# Again'));
+  expect(loadMarkdown).toHaveBeenCalledTimes(2);
+  setSetting('defaultFormat', 'text');
+  expect(view.state.facet(language)).toBeNull();
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length } });
+});
 
 test('older theme choices cannot repaint the window or report stale errors', async () => {
   let finish!: (value: unknown) => void;

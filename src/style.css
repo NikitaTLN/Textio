@@ -25,21 +25,21 @@ body:has(> #mode[hidden]) {
   --mode-space: 0px;
 }
 
-#editor,
-#preview {
+body > #editor,
+body > #preview {
   flex: 1;
   min-height: 0;
 }
 
 /* Leave the button outside the scrolling area, even on unwrapped lines.
    Count that space towards the requested right inset. */
-#editor .cm-scroller,
-body #preview {
+body > #editor .cm-scroller,
+body > #preview {
   margin-inline-end: var(--mode-space);
   padding-inline: var(--scroll-start, var(--inset)) max(0px, var(--inset) - var(--mode-space));
 }
 
-.notice {
+body > .notice {
   order: 1;
   flex: none;
   align-self: center;
@@ -58,7 +58,7 @@ body #preview {
   color: var(--text);
 }
 
-.notice button {
+body > .notice button {
   flex: none;
   padding: 4px 8px;
   border: 0;
@@ -70,11 +70,11 @@ body #preview {
   cursor: pointer;
 }
 
-.notice button:hover {
+body > .notice button:hover {
   background: var(--background);
 }
 
-#mode {
+body > #mode {
   position: fixed;
   top: 8px;
   right: 4px;
@@ -92,27 +92,27 @@ body #preview {
   transition: background-color 120ms ease-out, color 120ms ease-out;
 }
 
-#mode[hidden] {
+body > #mode[hidden] {
   display: none;
 }
 
-body:not(.viewing) #editor:has(> .cm-editor > .cm-panels-top) ~ #mode {
+body:not(.viewing) > #editor:has(> .cm-editor > .cm-panels-top) ~ #mode {
   display: none;
 }
 
-#mode:hover,
-#mode:focus-visible {
+body > #mode:hover,
+body > #mode:focus-visible {
   background: var(--surface);
   color: var(--text);
 }
 
-#mode:focus-visible,
-.notice button:focus-visible {
+body > #mode:focus-visible,
+body > .notice button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-#mode svg {
+body > #mode svg {
   width: 18px;
   height: 18px;
   fill: none;
@@ -123,12 +123,12 @@ body:not(.viewing) #editor:has(> .cm-editor > .cm-panels-top) ~ #mode {
 }
 
 /* The eye leads to the view, the brackets back to the text. */
-body.viewing #mode .to-view,
-body:not(.viewing) #mode .to-edit {
+body.viewing > #mode .to-view,
+body:not(.viewing) > #mode .to-edit {
   display: none;
 }
 
-#status {
+body > #status {
   order: 2;
   flex: none;
   padding: 8px 12px;
@@ -149,8 +149,8 @@ body:not(.viewing) #mode .to-edit {
     --scroll-behavior: auto !important;
   }
 
-  #mode,
-  #editor .cm-line {
+  body > #mode,
+  body > #editor .cm-line {
     transition: none;
   }
 }

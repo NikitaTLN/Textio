@@ -43,13 +43,6 @@ applyTheme(theme());
 
 let editorOptions: EditorOptions = settings();
 const editor = createEditor(document.getElementById('editor')!, editorOptions);
-let autosaveTimer: number | undefined;
-editor.onUpdate((update) => {
-  if (!update.docChanged) return;
-  markChanged();
-  clearTimeout(autosaveTimer);
-  if (settings().autosave) autosaveTimer = window.setTimeout(autosave, settings().autosaveDelay * 1000);
-});
 
 const formatOf = (path: string | null) => formatFor(path, settings().defaultFormat);
 let format = formatOf(null);
@@ -65,21 +58,43 @@ let status: typeof import('./status') | undefined;
 
 let starting = true;
 let language: Format['mode'];
+const loadingLanguages = new Set<NonNullable<Format['mode']>>();
 async function applyLanguage(): Promise<void> {
   const load = format.mode;
   if (language === load) return;
-  const mode = load ? (await load()).default : [];
-  if (format.mode !== load || language === load) return;
-  language = load;
-  editor.setLanguage(mode);
+  if (!load || !editor.view.state.doc.length) {
+    if (language) {
+      language = undefined;
+      editor.setLanguage([]);
+    }
+    return;
+  }
+  if (loadingLanguages.has(load)) return;
+  loadingLanguages.add(load);
+  try {
+    const { default: mode } = await load();
+    if (format.mode !== load) return;
+    language = load;
+    editor.setLanguage(mode);
+  } finally {
+    loadingLanguages.delete(load);
+  }
 }
 
+let autosaveTimer: number | undefined;
+editor.onUpdate((update) => {
+  if (!update.docChanged) return;
+  if (!starting && !update.startState.doc.length && format.mode && update.state.doc.length) void applyLanguage();
+  markChanged();
+  clearTimeout(autosaveTimer);
+  if (settings().autosave) autosaveTimer = window.setTimeout(autosave, settings().autosaveDelay * 1000);
+});
+
 function setFormat(next: Format): void {
-  const changed = format !== next;
   format = next;
   void preview?.refreshView();
   status?.refreshStatus();
-  if (changed && !starting) void applyLanguage();
+  if (!starting) void applyLanguage();
 }
 
 let loadingView = false;
@@ -350,7 +365,7 @@ if (boot.open) {
   await openFile(session.lastFile, { cursor: typeof session.cursor === 'number' ? session.cursor : 0, quiet: true });
 }
 
-// initFiles starts with an empty document. Only load the final file's mode.
+// Apply highlighting to the document that finished opening, if it has text.
 starting = false;
 void applyLanguage();
 if (!preview?.viewing()) editor.view.focus();

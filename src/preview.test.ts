@@ -52,6 +52,31 @@ test('only an unchanged document, format and render options reuse the sanitized 
   expect(pane().querySelector('pre')?.textContent).toContain('second<img');
 });
 
+test('fragment links scroll to document anchors and tolerate malformed escapes', async () => {
+  vi.stubGlobal('CSS', { escape: (id: string) => id });
+  editor.setDoc([
+    '<h2 id="editor">Editor</h2>',
+    '<a name="broken%zz">Literal anchor</a>',
+    '<a href="#%65ditor">Editor link</a>',
+    '<a href="#broken%zz">Literal link</a>',
+    '<a href="#missing%zz">Missing anchor</a>',
+    '<a href="#">Empty fragment</a>',
+  ].join(''));
+  await toggle();
+
+  const heading = pane().querySelector<HTMLElement>('[id="editor"]')!;
+  const named = pane().querySelector<HTMLElement>('[name="broken%zz"]')!;
+  heading.scrollIntoView = vi.fn();
+  named.scrollIntoView = vi.fn();
+  for (const link of pane().querySelectorAll('a[href]')) {
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+  }
+  expect(heading.scrollIntoView).toHaveBeenCalledOnce();
+  expect(named.scrollIntoView).toHaveBeenCalledOnce();
+});
+
 test('a second toggle cancels a late renderer and restores focus', async () => {
   editor.setDoc('cancel');
   let finish!: (html: string) => void;

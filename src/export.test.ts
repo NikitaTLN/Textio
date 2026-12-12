@@ -29,5 +29,5 @@ test('the theme and the view stylesheet are inlined, with nothing loaded from el
 
 test('the view is shown in full, not in a scrolling pane', () => {
   expect(html).toContain('<body class="viewing">');
-  expect(html).toContain('#preview { height: auto; overflow: visible; }');
+  expect(html).toContain('body > #preview { height: auto; overflow: visible; }');
 });

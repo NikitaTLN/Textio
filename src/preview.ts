@@ -13,7 +13,7 @@ export interface Source {
 }
 
 let source: Source;
-/** The scrolling area. Its one child, the page, is the centered column of text. */
+/** The scrolling area. Its child contains the rendered document. */
 let pane: HTMLElement | undefined;
 let draws = 0;
 let requested = false;
@@ -105,8 +105,15 @@ function create(): HTMLElement {
     if (href == null) return;
     e.preventDefault();
     if (href.startsWith('#')) {
-      const id = CSS.escape(decodeURIComponent(href.slice(1)));
-      el.querySelector(`#${id}, [name="${id}"]`)?.scrollIntoView();
+      let id = href.slice(1);
+      if (!id) return;
+      try {
+        id = decodeURIComponent(id);
+      } catch {
+        // A malformed escape can still be part of a literal anchor name.
+      }
+      const escaped = CSS.escape(id);
+      el.querySelector(`[id="${escaped}"], [name="${escaped}"]`)?.scrollIntoView();
     } else if (/^(?:https?|mailto):/i.test(href)) {
       void openUrl(href);
     }
