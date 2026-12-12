@@ -6,7 +6,7 @@ and settings a shortcut away.
 
 [Website](https://nikitatln.github.io/Textio/) · [GitHub Releases](https://github.com/NikitaTLN/Textio/releases) · [SHA-256 checksums](https://nikitatln.github.io/Textio/downloads/SHA256SUMS.txt)
 
-## Download and install
+## Download Textio 0.1.0
 
 | Platform | Download | Installation |
 |---|---|---|
@@ -125,10 +125,17 @@ project and its performance budgets.
 
 ## Refresh the downloads
 
-Run the [installer workflow](.github/workflows/installers.yml) on `main` or
-push a `v*` tag from `main`. Attach `Textio-Windows-x64-Setup.exe`,
-`Textio-macOS-arm64.dmg`, and `SHA256SUMS.txt` to a GitHub Release before
-publishing it as the latest stable release.
+Update the version in this README and [the website](site/index.html) with the
+app version. Run the [installer workflow](.github/workflows/installers.yml)
+on the release commit or push a `v*` tag from `main`. Download both installers
+from the same successful run for that commit. In their folder, run
+
+```sh
+shasum -a 256 Textio-Windows-x64-Setup.exe Textio-macOS-arm64.dmg > SHA256SUMS.txt
+```
+
+Attach both installers and `SHA256SUMS.txt` to the corresponding GitHub
+Release before publishing it as the latest stable release.
 
 In **Settings → Pages**, set the source to **GitHub Actions**. In
 **Settings → Environments → github-pages**, allow deployments from `main`.
