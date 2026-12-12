@@ -30,6 +30,8 @@ jobs:
   build:
     if: github.repository == 'NikitaTLN/Textio' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.stage.outputs.ready }}
     permissions:
       contents: read
     steps:
@@ -42,10 +44,18 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Stage the site and verify release downloads
+        id: stage
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            releases=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq length)
+            if [[ "$releases" == 0 ]]; then
+              echo "Waiting for the first stable release before publishing the site."
+              exit 0
+            fi
+          fi
           publish="$RUNNER_TEMP/textio-pages"
           if [[ ! -s site/index.html || -n "$(find site -type l -print -quit)" ]]; then
             echo "::error::site/ needs a nonempty index.html and must contain only regular files and directories."
@@ -73,14 +83,17 @@ jobs:
             echo "::error::SHA256SUMS.txt must match both installers by exact filename."
             exit 1
           fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - name: Upload the complete Pages artifact
+        if: steps.stage.outputs.ready == 'true'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/textio-pages
 
   deploy:
     needs: build
+    if: needs.build.outputs.ready == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
