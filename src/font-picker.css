@@ -1,50 +1,44 @@
 .font-picker {
-  position: fixed;
-  inset: 0;
   z-index: 10;
-  display: grid;
   place-items: start center;
-  padding: 14vh 16px 16px;
-  color: var(--text);
-  font-size: 14px;
+  padding-top: max(8px, 12vh);
+  background: transparent;
 }
 
 .font-picker .sheet {
+  display: flex;
+  flex-direction: column;
   width: min(460px, 100%);
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 22%);
+  max-height: 100%;
 }
 
 .font-picker header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 14px 0 0;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
   border-bottom: 1px solid var(--border);
 }
 
 .font-picker input[type='text'] {
   flex: 1;
   min-width: 0;
-  padding: 12px 14px;
+  min-height: 36px;
+  padding: 4px 8px;
   border: 0;
-  outline: none;
-  background: none;
-  color: inherit;
-  font: inherit;
+  border-radius: 6px;
+  background: transparent;
 }
 
 .font-picker input::placeholder {
   color: var(--text-muted);
+  opacity: 1;
 }
 
 .font-picker label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   color: var(--text-muted);
   font-size: 12px;
   white-space: nowrap;
@@ -55,10 +49,18 @@
   accent-color: var(--accent);
 }
 
+.font-picker .font-status {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--text-muted);
+}
+
 .font-picker .rows {
   position: relative;
-  height: min(320px, 50vh);
+  height: min(320px, 52vh);
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .font-picker .rows > div {
@@ -67,31 +69,50 @@
 
 .font-picker [role='option'] {
   position: absolute;
-  right: 6px;
-  left: 6px;
+  inset-inline: 4px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   height: 32px;
-  padding: 0 10px;
-  overflow: hidden;
+  padding: 0 8px;
   border-radius: 6px;
   font-size: 15px;
-  white-space: nowrap;
   cursor: default;
+}
+
+.font-picker .font-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .font-picker [aria-selected='true'] {
   background: var(--selection);
 }
 
-.font-picker .current {
-  color: var(--accent);
+.font-picker small {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
-.font-picker small {
-  color: var(--text-muted);
-  font-family: var(--ui-font);
-  font-size: 12px;
+.font-picker [aria-selected='true'] small,
+.font-picker small.current {
+  color: var(--text);
+}
+
+@media (max-width: 400px) {
+  .font-picker header {
+    flex-wrap: wrap;
+    padding: 4px 8px 8px;
+  }
+
+  .font-picker input[type='text'] {
+    flex-basis: 100%;
+  }
+
+  .font-picker label {
+    margin-inline-start: 8px;
+  }
 }

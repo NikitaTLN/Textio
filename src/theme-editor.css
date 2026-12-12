@@ -1,231 +1,203 @@
-.themes {
-  position: fixed;
-  inset: 0;
-  z-index: 9;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: color-mix(in srgb, var(--background) 70%, transparent);
-  color: var(--text);
-  font-size: 13px;
-}
-
 .themes .sheet {
-  position: relative;
   display: grid;
-  grid-template-columns: 170px minmax(300px, 1fr) minmax(260px, 340px);
+  grid-template-rows: auto minmax(0, 1fr);
   width: min(1040px, 100%);
   height: min(660px, 100%);
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: 0 16px 48px rgb(0 0 0 / 18%);
 }
 
-.themes button,
-.themes input,
-.themes select {
-  color: inherit;
-  font: inherit;
-}
-
-.themes nav {
+.themes header {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
-  min-height: 0;
-  padding: 16px 8px 12px;
-  border-right: 1px solid var(--border);
+  padding: 8px 12px 8px 16px;
+  border-bottom: 1px solid var(--border);
 }
 
 .themes h2 {
-  margin: 0 10px 4px;
-  font-size: 15px;
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.themes .workspace {
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr) minmax(220px, 33%);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.themes nav {
+  min-height: 0;
+  padding: 8px;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  overscroll-behavior: contain;
 }
 
 .themes ul {
-  flex: 1;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 
 .themes li button {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
-  padding: 6px 10px;
+  min-height: 32px;
+  padding: 4px 8px;
   border: 0;
   border-radius: 6px;
-  background: none;
+  background: transparent;
   color: var(--text-muted);
   text-align: left;
 }
 
+.themes li button:hover,
 .themes li button[aria-current] {
   background: var(--selection);
   color: var(--text);
 }
 
+.themes li button[aria-current] {
+  font-weight: 600;
+}
+
+.themes .theme-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .themes li svg {
   flex: none;
-  width: 11px;
-  height: 11px;
-  margin-left: auto;
-  fill: currentColor;
-  opacity: 0.6;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
 }
 
 .themes .broken {
-  margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
 }
 
-.themes .detail {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.themes .theme-picker {
+  display: none;
+}
+
+.themes .detail,
+.themes .sample {
   min-width: 0;
-  min-height: 0;
-  padding: 16px 16px 0 20px;
+  padding: 12px 16px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
-.themes .detail h2 {
-  margin: 0;
-}
-
-.themes .head {
+.themes .head,
+.themes .buttons {
   display: flex;
   gap: 8px;
-  margin-right: 28px;
 }
 
 .themes .head input {
   flex: 1;
-  min-width: 0;
   font-weight: 600;
+}
+
+.themes .head :disabled {
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
 }
 
 .themes .buttons {
-  display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  margin-top: 8px;
 }
 
 .themes .hint {
-  margin: 0;
+  margin: 8px 0 0;
   color: var(--text-muted);
-}
-
-.themes .tokens {
-  flex: 1;
-  min-height: 0;
-  padding-right: 6px;
-  padding-bottom: 16px;
-  overflow-y: auto;
+  font-size: 12px;
 }
 
 .themes .tokens h3 {
-  margin: 14px 0 4px;
+  margin: 16px 0 4px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.themes .tokens h3:first-child {
-  margin-top: 0;
 }
 
 .themes .row {
   display: grid;
-  grid-template-columns: 1fr auto 30px 78px;
+  grid-template-columns: minmax(0, 1fr) 4ch 28px 76px;
   align-items: center;
   gap: 8px;
-  min-height: 30px;
+  min-height: 32px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 }
 
 .themes output {
   color: var(--text-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .themes output.low {
   color: var(--text);
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: underline wavy;
 }
 
-.themes input[type='text'],
-.themes select,
-.themes .buttons button,
-.themes nav > button {
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--background);
-}
-
 .themes .row input[type='text'] {
-  width: 78px;
+  width: 100%;
   font-family: var(--editor-font);
   font-size: 12px;
 }
 
+.themes .row input[readonly] {
+  background: transparent;
+}
+
 .themes input[type='color'] {
-  width: 30px;
-  height: 22px;
-  padding: 0;
+  width: 28px;
+  height: 24px;
+  padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 5px;
-  background: none;
-}
-
-.themes :disabled {
-  opacity: 0.55;
-}
-
-.themes .head :disabled {
+  border-radius: 6px;
+  background: var(--background);
   opacity: 1;
 }
 
-.themes :is(button, input, select):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+.themes input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
 }
 
-.themes .close {
-  position: absolute;
-  top: 8px;
-  right: 10px;
-  z-index: 1;
-  padding: 2px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text-muted);
-  font-size: 18px;
-  line-height: 1;
+.themes input[type='color']::-webkit-color-swatch {
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
 }
 
-/* The sample has its own copy of the theme's colors, so it can show a theme
-   the app isn't using. */
+.themes input[type='color']::-moz-color-swatch {
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
+}
+
+/* The sample has its own theme colors, so it can show an inactive theme. */
 .themes .sample {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-  padding: 40px 18px 18px;
-  overflow-y: auto;
   border-left: 1px solid var(--border);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.themes .sample > * + * {
+  margin-top: 16px;
 }
 
 .themes .sample-editor,
@@ -234,12 +206,12 @@
 }
 
 .themes .sample pre {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   white-space: pre-wrap;
 }
 
 .themes .sample-view pre {
-  padding: 8px 10px;
+  padding: 8px;
   border-radius: 6px;
 }
 
@@ -252,15 +224,17 @@
 
 .themes .sample-chrome {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  padding: 5px 10px;
+  gap: 4px 8px;
+  padding: 4px 8px;
   border: 1px solid;
   border-radius: 6px;
 }
 
 .themes .sample-view {
   font-family: var(--preview-font);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .themes .sample-view :is(h3, p, blockquote, table) {
@@ -277,44 +251,85 @@
 
 .themes .sample-view code {
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: 4px;
   font-family: var(--editor-font);
   font-size: 0.88em;
 }
 
 .themes .sample-view blockquote {
-  padding-left: 10px;
+  padding-left: 8px;
   border-left: 3px solid;
 }
 
 .themes .sample-view table {
+  width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
 }
 
 .themes .sample-view td {
-  padding: 3px 10px;
+  padding: 4px 8px;
   border: 1px solid;
 }
 
 .themes .sample-view hr {
   height: 1px;
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   border: 0;
 }
 
-@media (max-width: 860px) {
-  .themes .sheet {
-    grid-template-columns: 140px 1fr;
-    grid-template-rows: 1fr 220px;
+@media (max-width: 800px) {
+  .themes .workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 40%);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .themes nav {
-    grid-row: 1 / 3;
+    grid-column: 1 / -1;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .themes ul {
+    display: none;
+  }
+
+  .themes .theme-picker {
+    display: block;
+    width: 100%;
+  }
+}
+
+@media (max-width: 540px) {
+  .themes .workspace {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .themes nav {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+
+  .themes .detail,
+  .themes .sample {
+    overflow: visible;
   }
 
   .themes .sample {
-    padding-top: 14px;
-    border-top: 1px solid var(--border);
     border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .themes .workspace {
+    scroll-padding-top: 52px;
+  }
+}
+
+@media (max-height: 400px) {
+  .themes header {
+    padding-block: 4px;
   }
 }

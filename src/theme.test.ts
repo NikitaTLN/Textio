@@ -28,6 +28,20 @@ describe.each(themes)('built-in theme $name', (theme) => {
       expect(ratio, `${token} is ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  test('text reaches WCAG AA contrast on panels, selections, and code blocks', () => {
+    const surfaces: [string, string[]][] = [
+      ['surface', ['accent', 'text', 'text-muted']],
+      ['selection', ['text']],
+      ['preview-code-background', ['preview-inline-code', ...tokens.filter((token) => token.startsWith('code-'))]],
+    ];
+    for (const [surface, colors] of surfaces) {
+      for (const token of colors) {
+        const ratio = contrast(theme.colors[token]!, theme.colors[surface]!);
+        expect(ratio, `${token} on ${surface} is ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
 });
 
 test('the mode picks the theme, and system follows the OS', () => {

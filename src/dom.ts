@@ -1,3 +1,5 @@
+import './panels.css';
+
 /** Creates an element with properties and children. */
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -14,17 +16,19 @@ export function el<K extends keyof HTMLElementTagNameMap>(
     stops listening. */
 export function trapKeys(panel: HTMLElement, close: () => void): () => void {
   const onKey = (e: KeyboardEvent) => {
+    if ((e.key !== 'Escape' && e.key !== 'Tab') || e.isComposing || e.defaultPrevented) return;
     // Another panel on top, such as the command palette, handles its own keys.
-    const dialog = (e.target as Element | null)?.closest?.('[role="dialog"]');
-    if (dialog && !dialog.contains(panel)) return;
+    const dialogs = document.querySelectorAll('[role="dialog"][aria-modal], .palette');
+    if (!dialogs[dialogs.length - 1]?.contains(panel)) return;
     if (e.key === 'Escape') close();
-    else if (e.key === 'Tab') {
-      const stops = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled)'));
-      const inside = panel.contains(document.activeElement);
-      const edge = e.shiftKey ? stops[0] : stops.at(-1);
-      if (inside && document.activeElement !== edge) return;
-      (e.shiftKey ? stops.at(-1) : stops[0])?.focus();
-    } else return;
+    else {
+      const stops = Array.from(panel.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled)',
+      )).filter((control) => control.tabIndex >= 0 && control.getClientRects().length > 0);
+      const current = stops.indexOf(document.activeElement as HTMLElement);
+      const next = e.shiftKey ? current - 1 : current + 1;
+      (next < 0 ? stops.at(-1) : stops[next] ?? stops[0])?.focus();
+    }
     e.preventDefault();
     e.stopPropagation();
   };
@@ -35,5 +39,7 @@ export function trapKeys(panel: HTMLElement, close: () => void): () => void {
 /** Gives the focus back after a panel closes: to where it was, or to the
     editor when that element is gone. */
 export function restoreFocus(before: HTMLElement | null): void {
-  (before?.isConnected ? before : document.querySelector<HTMLElement>('.cm-content'))?.focus();
+  const activeDocument = document.body.classList.contains('viewing') ? '#preview' : '.cm-content';
+  const target = before !== document.body && before?.getClientRects().length ? before : document.querySelector<HTMLElement>(activeDocument);
+  target?.focus({ preventScroll: true });
 }

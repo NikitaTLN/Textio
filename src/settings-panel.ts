@@ -13,6 +13,7 @@ type Row = { key: Key; label: string } & (
   | { kind: 'number'; min: number; max: number; step: number; unit?: string }
   | { kind: 'text'; placeholder: string }
   | { kind: 'choice'; options: [value: string, label: string][] }
+  | { kind: 'width'; suggested: number }
   | { kind: 'theme' }
   | { kind: 'font' }
 );
@@ -26,14 +27,14 @@ export const sections: { title: string; rows: Row[] }[] = [
   {
     title: 'Appearance',
     rows: [
-      { key: 'mode', label: 'Mode', kind: 'choice', options: [['system', 'Follow the system'], ['light', 'Light'], ['dark', 'Dark']] },
+      { key: 'mode', label: 'Mode', kind: 'choice', options: [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']] },
       { key: 'lightTheme', label: 'Light theme', kind: 'theme' },
       { key: 'darkTheme', label: 'Dark theme', kind: 'theme' },
       { key: 'zoom', label: 'Zoom', kind: 'number', min: 0.5, max: 3, step: 0.1 },
-      { key: 'paddingX', label: 'Padding at the sides', kind: 'number', min: 0, max: 300, step: 4, unit: 'px' },
-      { key: 'paddingY', label: 'Padding at the top', kind: 'number', min: 0, max: 400, step: 4, unit: 'px' },
+      { key: 'paddingX', label: 'Side padding', kind: 'number', min: 0, max: 300, step: 4, unit: 'px' },
+      { key: 'paddingY', label: 'Top padding', kind: 'number', min: 0, max: 400, step: 4, unit: 'px' },
       { key: 'statusLine', label: 'Status line', kind: 'toggle' },
-      { key: 'modeButton', label: 'Edit and view button in the corner', kind: 'toggle' },
+      { key: 'modeButton', label: 'Edit and view button', kind: 'toggle' },
     ],
   },
   {
@@ -55,23 +56,23 @@ export const sections: { title: string; rows: Row[] }[] = [
     title: 'Writing',
     rows: [
       { key: 'wordWrap', label: 'Wrap long lines', kind: 'toggle' },
-      { key: 'columnWidth', label: 'Column width', kind: 'number', min: 20, max: 400, step: 1, unit: 'characters' },
+      { key: 'columnWidth', label: 'Column width', kind: 'width', suggested: 72 },
       { key: 'lineNumbers', label: 'Line numbers', kind: 'toggle' },
       { key: 'highlightLine', label: 'Highlight the current line', kind: 'toggle' },
       { key: 'tabSize', label: 'Tab width', kind: 'number', min: 1, max: 8, step: 1, unit: 'spaces' },
       { key: 'indentWithTabs', label: 'Indent with tabs', kind: 'toggle' },
       { key: 'spellCheck', label: 'Check spelling', kind: 'toggle' },
-      { key: 'smoothCursor', label: 'Smooth cursor: glide and fade', kind: 'toggle' },
+      { key: 'smoothCursor', label: 'Smooth cursor', kind: 'toggle' },
       { key: 'smoothScrolling', label: 'Smooth scrolling', kind: 'toggle' },
       { key: 'vimKeys', label: 'Vim keys', kind: 'toggle' },
-      { key: 'focusMode', label: 'Focus mode: dim all but the current paragraph', kind: 'toggle' },
-      { key: 'typewriter', label: 'Typewriter scrolling: keep the cursor line centered', kind: 'toggle' },
+      { key: 'focusMode', label: 'Focus mode', kind: 'toggle' },
+      { key: 'typewriter', label: 'Typewriter scrolling', kind: 'toggle' },
     ],
   },
   {
     title: 'View',
     rows: [
-      { key: 'previewWidth', label: 'Maximum width', kind: 'number', min: 20, max: 400, step: 1, unit: 'characters' },
+      { key: 'previewWidth', label: 'Content width', kind: 'width', suggested: 68 },
       { key: 'math', label: 'Render math ($…$)', kind: 'toggle' },
       { key: 'showFrontMatter', label: 'Show front matter', kind: 'toggle' },
     ],
@@ -97,104 +98,164 @@ export interface PanelHost {
 const set = (key: Key, value: unknown) => setSettings({ [key]: value } as Partial<Settings>);
 
 let panel: HTMLElement | undefined;
-let release: () => void = () => {};
+let release: (() => void) | undefined;
+let closeFonts: (() => void) | undefined;
 let shown = 0;
 /** Puts the current value of a setting back into its control. */
 const refresh = new Map<Key, () => void>();
 
-function control(row: Row): HTMLElement {
+type ThemeChoice = { id: string; theme?: { name?: unknown } };
+
+function control(row: Row, themes: Promise<ThemeChoice[]> | undefined): HTMLElement {
+  const id = `setting-${row.key}`;
   const value = () => settings()[row.key];
   if (row.kind === 'toggle') {
-    const box = el('input', { type: 'checkbox', className: 'switch' });
+    const box = el('input', { id, type: 'checkbox', className: 'switch', role: 'switch' });
+    if (row.key === 'focusMode') box.title = 'Dim text outside the current paragraph';
+    if (row.key === 'typewriter') box.title = 'Keep the cursor line centered';
     box.onchange = () => set(row.key, box.checked);
     refresh.set(row.key, () => (box.checked = value() as boolean));
     return box;
   }
   if (row.kind === 'choice' || row.kind === 'theme') {
     const options = (list: [string, string][]) => list.map(([id, label]) => el('option', { value: id }, label));
-    const select = el('select', {}, ...options(row.kind === 'choice' ? row.options : [[value() as string, value() as string]]));
+    const select = el('select', { id, className: 'panel-control' },
+      ...options(row.kind === 'choice' ? row.options : []));
     select.onchange = () => set(row.key, select.value);
-    refresh.set(row.key, () => (select.value = value() as string));
+    const show = () => {
+      const current = value() as string;
+      if (row.kind === 'theme' && !Array.from(select.options).some((option) => option.value === current)) {
+        select.append(el('option', { value: current }, current));
+      }
+      select.value = current;
+    };
+    refresh.set(row.key, show);
     if (row.kind === 'theme') {
-      // The list of themes is read from disk, so it arrives a moment later.
-      void invoke<{ id: string; theme?: { name?: unknown } }[]>('list_themes').then((themes) => {
-        const named = themes.filter((t) => typeof t.theme?.name === 'string');
-        select.replaceChildren(...options(named.map((t) => [t.id, t.theme!.name as string])));
-        select.value = value() as string;
+      void themes?.then((list) => {
+        if (!select.isConnected) return;
+        select.replaceChildren(...options(list.flatMap(({ id, theme }) =>
+          typeof theme?.name === 'string' ? [[id, theme.name]] : [],
+        )));
+        show();
       });
     }
     return select;
   }
   if (row.kind === 'font') {
-    const button = el('button', { className: 'font' });
-    const warning = el('small');
+    const button = el('button', { id, className: 'panel-control font' });
+    const warning = el('small', { id: `${id}-warning` });
     // The list of fonts is only read when the picker opens.
-    button.onclick = async () =>
-      (await import('./font-picker')).pickFont({ title: row.label, value: value() as string, onPick: (family) => set(row.key, family) });
+    button.onclick = async () => {
+      const { pickFont, closeFontPicker } = await import('./font-picker');
+      if (!button.isConnected) return;
+      closeFonts = closeFontPicker;
+      button.focus({ preventScroll: true });
+      pickFont({ title: row.label, value: value() as string, onPick: (family) => set(row.key, family) });
+    };
     refresh.set(row.key, () => {
       const family = value() as string;
       button.textContent = family || 'System font';
+      button.title = button.textContent;
+      button.setAttribute('aria-label', `${row.label}: ${button.textContent}`);
       button.style.fontFamily = family ? `"${family.replace(/["\\]/g, '')}", var(--ui-font)` : '';
-      warning.textContent = family && !isInstalled(family) ? 'Not installed. The system font is used.' : '';
+      warning.hidden = !family || isInstalled(family);
+      if (warning.hidden) button.removeAttribute('aria-describedby');
+      else button.setAttribute('aria-describedby', warning.id);
     });
-    return el('span', { className: 'with-unit' }, warning, button);
+    warning.textContent = 'System font used. The chosen font is unavailable.';
+    return el('span', { className: 'font-choice' }, button, warning);
   }
   if (row.kind === 'text') {
-    const input = el('input', { type: 'text', placeholder: row.placeholder, spellcheck: false });
+    const input = el('input', { id, className: 'panel-control', type: 'text', placeholder: row.placeholder, spellcheck: false });
     input.oninput = () => set(row.key, input.value.trim());
     refresh.set(row.key, () => {
       if (document.activeElement !== input) input.value = value() as string;
     });
     return input;
   }
-  const input = el('input', { type: 'number', min: String(row.min), max: String(row.max), step: String(row.step) });
+  if (row.kind === 'width') {
+    let fixed = row.suggested;
+    const mode = el('select', { id, className: 'panel-control' },
+      el('option', { value: 'full' }, 'Full window'),
+      el('option', { value: 'fixed' }, 'Fixed width'),
+    );
+    const input = el('input', { className: 'panel-control', type: 'number', min: '20', max: '400', step: '1',
+      ariaLabel: `${row.label} in characters` });
+    const amount = el('span', { className: 'with-unit' }, input, 'characters');
+    const show = () => {
+      const width = value() as number;
+      if (width > 0) fixed = width;
+      mode.value = width === 0 ? 'full' : 'fixed';
+      amount.hidden = width === 0;
+      if (input.valueAsNumber !== fixed) input.value = String(fixed);
+    };
+    mode.onchange = () => {
+      set(row.key, mode.value === 'full' ? 0 : fixed);
+      show();
+    };
+    input.oninput = () => {
+      if (input.valueAsNumber >= 20 && valid[row.key](input.valueAsNumber)) set(row.key, input.valueAsNumber);
+    };
+    input.onblur = show;
+    refresh.set(row.key, show);
+    return el('span', { className: 'width-choice' }, mode, amount);
+  }
+  const input = el('input', { id, className: 'panel-control', type: 'number', min: String(row.min), max: String(row.max), step: String(row.step) });
   const show = () => (input.value = String(value()));
   // A number takes effect as soon as it is one the setting accepts. Leaving the
   // field puts back the value in use, so a half-typed or refused number doesn't stay.
   input.oninput = () => {
     if (input.value !== '' && valid[row.key](Number(input.value))) set(row.key, Number(input.value));
   };
-  input.onchange = show;
+  input.onblur = show;
   refresh.set(row.key, () => {
     if (document.activeElement !== input) show();
   });
   return row.unit ? el('span', { className: 'with-unit' }, input, row.unit) : input;
 }
 
-function page(index: number, host: PanelHost): HTMLElement {
+function page(index: number, host: PanelHost, themes: Promise<ThemeChoice[]> | undefined): HTMLElement {
   refresh.clear();
   if (index === sections.length) {
     const rows = host.actions().filter((action) => action.keys?.length);
-    return el('section', {}, el('h2', {}, 'Shortcuts'),
-      ...rows.map((action) => el('div', { className: 'row' }, action.title, el('kbd', {}, action.keys!.map((keys) => keyLabel(keys)).join('   ')))));
+    return el('section', {}, ...rows.map((action) => el('div', { className: 'row' }, action.title,
+      el('span', { className: 'keys' }, ...action.keys!.map((keys) => el('kbd', {}, keyLabel(keys)))))));
   }
   const section = sections[index]!;
-  const reset = el('button', { className: 'reset' }, 'Reset to defaults');
+  const reset = el('button', { className: 'panel-control reset' }, 'Reset to defaults');
   reset.onclick = () => resetSettings(section.rows.map((row) => row.key));
   const extra: HTMLElement[] = [];
   if (section.title === 'Appearance') {
-    const edit = el('button', {}, 'Edit themes…');
+    const edit = el('button', { className: 'panel-control' }, 'Edit themes…');
     edit.onclick = host.openThemes;
-    extra.push(el('div', { className: 'row' }, 'Make and change themes', edit));
+    extra.push(el('div', { className: 'row' }, 'Theme editor', edit));
   }
   if (section.title === 'Files') {
-    const clear = el('button', { disabled: host.recentCount() === 0 }, 'Clear');
+    const count = el('span', {}, `Recent files (${host.recentCount()})`);
+    const clear = el('button', { className: 'panel-control', disabled: host.recentCount() === 0 }, 'Clear');
     clear.onclick = () => {
       host.clearRecent();
+      count.textContent = 'Recent files (0)';
       clear.disabled = true;
     };
-    extra.push(el('div', { className: 'row' }, `Recent files (${host.recentCount()})`, clear));
+    extra.push(el('div', { className: 'row' }, count, clear));
   }
-  const body = el('section', {}, el('h2', {}, section.title),
-    ...section.rows.map((row) => el('label', { className: 'row' }, row.label, control(row))), ...extra, reset);
+  const body = el('section', {},
+    ...section.rows.map((row) => el('div', { className: row.kind === 'width' ? 'row width-row' : 'row' },
+      el('label', { htmlFor: `setting-${row.key}` }, row.label), control(row, themes))), ...extra, reset);
   for (const update of refresh.values()) update();
   return body;
 }
 
 export function closeSettings(): void {
-  release();
-  panel?.remove();
+  if (!panel) return;
+  closeFonts?.();
+  closeFonts = undefined;
+  panel.remove();
   panel = undefined;
+  refresh.clear();
+  release?.();
+  release = undefined;
 }
 
 /** Opens the settings over the window, or closes them when they are open. */
@@ -204,28 +265,37 @@ export function toggleSettings(host: PanelHost): void {
   const titles = [...sections.map((section) => section.title), 'Shortcuts'];
   const tabs = titles.map((title, i) => {
     const tab = el('button', {}, title);
-    tab.onclick = () => select(i);
+    tab.onclick = () => {
+      select(i);
+      tab.focus({ preventScroll: true });
+    };
     return tab;
   });
+  const heading = el('h2');
   const close = el('button', { className: 'close', ariaLabel: 'Close settings' }, '×');
-  const sheet = el('div', { className: 'sheet' }, el('nav', {}, ...tabs), close);
-  const root = (panel = el('div', { className: 'settings', role: 'dialog', ariaModal: 'true', ariaLabel: 'Settings' }, sheet));
+  const sheet = el('div', { className: 'sheet' }, el('nav', { ariaLabel: 'Settings sections' }, ...tabs),
+    el('header', {}, heading, close));
+  const root = (panel = el('div', { className: 'panel settings', role: 'dialog', ariaModal: 'true', ariaLabel: 'Settings' }, sheet));
+  let themes: Promise<ThemeChoice[]> | undefined;
 
   const select = (index: number) => {
+    if (sheet.querySelector('section') && index === shown) return;
     shown = index;
+    heading.textContent = titles[index]!;
     tabs.forEach((tab, i) => (i === index ? tab.setAttribute('aria-current', 'page') : tab.removeAttribute('aria-current')));
     sheet.querySelector('section')?.remove();
-    sheet.append(page(index, host));
+    if (titles[index] === 'Appearance') themes ??= invoke<ThemeChoice[]>('list_themes').catch(() => []);
+    sheet.append(page(index, host, themes));
   };
-  const done = () => {
-    closeSettings();
+  close.onclick = closeSettings;
+  root.onmousedown = (e) => {
+    if (e.target === root) closeSettings();
+  };
+  const untrap = trapKeys(sheet, closeSettings);
+  release = () => {
+    untrap();
     restoreFocus(before);
   };
-  close.onclick = done;
-  root.onmousedown = (e) => {
-    if (e.target === root) done();
-  };
-  release = trapKeys(sheet, done);
 
   document.body.append(root);
   select(shown);
