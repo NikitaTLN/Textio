@@ -1,6 +1,6 @@
 import hljs from 'highlight.js/lib/core';
 import type { LanguageFn } from 'highlight.js';
-import { sanitize } from './sanitize';
+import DOMPurify from 'dompurify';
 
 type Loader = () => Promise<{ default: LanguageFn }>;
 
@@ -39,41 +39,92 @@ const aliases: Record<string, string> = {
   sh: 'bash', shell: 'bash', svg: 'xml', toml: 'ini', ts: 'typescript', tsx: 'typescript', yml: 'yaml', zsh: 'bash',
 };
 
-const loading = new Map<string, Promise<boolean>>();
+const loading = new Map<string, Promise<string | null>>();
 
-/** Loads a language by name or alias. Resolves to its highlight.js name, or
-    null when the language isn't known. */
-export async function loadLanguage(name: string): Promise<string | null> {
-  const id = aliases[name.toLowerCase()] ?? name.toLowerCase();
+/** Aliases share a single pending or completed import. */
+export function loadLanguage(name: string): Promise<string | null> {
+  const key = name.toLowerCase();
+  const id = aliases[key] ?? key;
   const loader = loaders[id];
-  if (!loader) return null;
-  if (!loading.has(id)) {
-    loading.set(id, loader().then((module) => (hljs.registerLanguage(id, module.default), true), () => false));
+  if (!loader) return Promise.resolve(null);
+  let pending = loading.get(id);
+  if (!pending) {
+    pending = loader().then((module) => {
+      hljs.registerLanguage(id, module.default);
+      return id;
+    }, () => null);
+    loading.set(id, pending);
   }
-  return (await loading.get(id)) ? id : null;
+  return pending;
 }
 
 export const isLoaded = (id: string) => hljs.getLanguage(id) !== undefined;
 const highlighted = new WeakSet<HTMLElement>();
 
+// Post a task so input and paints can run without the delay of nested timers.
+function yieldToInput(): Promise<void> {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      port2.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+}
+
+function blockLanguage(code: HTMLElement) {
+  const named = /(?:^|\s)(?:language-|lang-|src-)([\w+#-]+)/.exec(`${code.className} ${code.parentElement?.className ?? ''}`);
+  return loadLanguage(named?.[1] ?? code.dataset.lang ?? '');
+}
+
 /** Highlights every code block under `root` that names a language. Blocks with
     an unknown or missing language are left as plain code. */
 export async function highlightCode(root: ParentNode, current = () => true): Promise<void> {
   let start = performance.now();
-  for (const code of root.querySelectorAll<HTMLElement>('pre code, pre.src')) {
-    // Let input and painting through even when every language is already loaded.
-    if (performance.now() - start >= 5) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      start = performance.now();
+  const blocks = Array.from(root.querySelectorAll<HTMLElement>('pre code, pre.src'));
+  const groupSize = 16;
+  const batch: HTMLElement[] = [];
+  let html = '';
+
+  // Parse small groups once. Only highlight.js spans and text belong in code.
+  function flush() {
+    if (!batch.length) return;
+    const clean = DOMPurify.sanitize(html, { RETURN_DOM: true, ALLOWED_TAGS: ['span'], ALLOWED_ATTR: ['class'] });
+    html = '';
+    const codes = batch.splice(0);
+    if (clean.childNodes.length !== codes.length) return;
+    // Move the span contents without reparsing or spreading large blocks as arguments.
+    const range = document.createRange();
+    for (const [index, code] of codes.entries()) {
+      if (!current()) return;
+      if (!root.contains(code)) continue;
+      range.selectNodeContents(clean.childNodes[index]!);
+      code.replaceChildren(range.extractContents());
+      code.classList.add('hljs');
+      highlighted.add(code);
     }
+  }
+
+  for (let i = 0; i < blocks.length; i += groupSize) {
     if (!current()) return;
-    if (highlighted.has(code)) continue;
-    const named = /(?:^|\s)(?:language-|lang-|src-)([\w+#-]+)/.exec(`${code.className} ${code.parentElement?.className ?? ''}`);
-    const language = await loadLanguage(named?.[1] ?? code.dataset.lang ?? '');
-    if (!current()) return;
-    if (!language || !root.contains(code)) continue;
-    code.innerHTML = sanitize(hljs.highlight(code.textContent ?? '', { language }).value);
-    code.classList.add('hljs');
-    highlighted.add(code);
+    const group = blocks.slice(i, i + groupSize);
+    const languages = await Promise.all(group.map((code) => highlighted.has(code) ? null : blockLanguage(code)));
+    for (const [index, code] of group.entries()) {
+      if (performance.now() - start >= 5) {
+        flush();
+        await yieldToInput();
+        start = performance.now();
+      }
+      if (!current()) return;
+      const language = languages[index];
+      if (!language || !root.contains(code)) continue;
+      batch.push(code);
+      html += `<span>${hljs.highlight(code.textContent ?? '', { language }).value}</span>`;
+      // Don't queue several large blocks for one sanitizer pass.
+      if (html.length >= 16_384) flush();
+    }
+    flush();
   }
 }

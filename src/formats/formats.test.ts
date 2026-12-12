@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, test } from 'vitest';
+import DOMPurify from 'dompurify';
+import { describe, expect, test, vi } from 'vitest';
 import { highlightCode, isLoaded } from '../highlight';
 import { sanitize } from '../sanitize';
 import { formatFor, formats, type RenderOptions } from './registry';
@@ -105,6 +106,30 @@ describe('code in the view', () => {
     await highlightCode(el);
     expect(el.querySelector('[class^="hljs-"]')).toBeNull();
     expect(el.textContent).toContain('let x = 1;');
+  });
+
+  test('small mixed-language blocks share sanitizer passes and keep their own text', async () => {
+    const el = page((
+      '<pre><code class="language-js">let x = "&lt;/span&gt;&lt;img onerror=bad()&gt;";</code></pre>' +
+      '<pre><code class="language-unknown">plain</code></pre>' +
+      '<pre><code data-lang="py">def f(): pass</code></pre>' +
+      '<pre class="src src-js"></pre>'
+    ).repeat(12));
+    const text = Array.from(el.querySelectorAll('pre'), (pre) => pre.textContent);
+    const purify = vi.spyOn(DOMPurify, 'sanitize');
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+    try {
+      await highlightCode(el);
+      expect(purify.mock.calls.length).toBeGreaterThan(0);
+      expect(purify.mock.calls.length).toBeLessThan(36);
+    } finally {
+      purify.mockRestore();
+      clock.mockRestore();
+    }
+    expect(Array.from(el.querySelectorAll('pre'), (pre) => pre.textContent)).toEqual(text);
+    expect(el.querySelectorAll('.hljs')).toHaveLength(36);
+    expect(el.querySelectorAll('.hljs-keyword')).toHaveLength(36);
+    expect(el.querySelector('img, [onerror], .language-unknown.hljs')).toBeNull();
   });
 
   test('a cancelled highlight can resume without replacing finished blocks', async () => {
