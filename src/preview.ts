@@ -55,7 +55,9 @@ async function draw(keep = false): Promise<void> {
   if (!visible()) {
     const at = position(source.editor.view.scrollDOM);
     document.body.classList.add('viewing');
-    pane.focus({ preventScroll: true });
+    // A dialog opened while the renderer loaded keeps the keyboard.
+    const dialogOpen = Array.from(document.body.children).some((el) => el.getAttribute('role') === 'dialog');
+    if (!dialogOpen) pane.focus({ preventScroll: true });
     scrollTo(pane, at);
   } else if (!keep) {
     scrollTo(pane, 0);

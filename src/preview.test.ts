@@ -7,6 +7,7 @@ import { defaults } from './settings';
 
 // jsdom has no layout for CodeMirror's frame measurements.
 vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+vi.stubGlobal('matchMedia', () => ({ matches: false, addListener() {}, removeListener() {} }));
 const editor = createEditor(document.body.appendChild(document.createElement('main')), defaults);
 const render = vi.fn<Render>((text) => `<p>${text}</p>`);
 const format = { ...formatFor(null), renderer: async () => ({ render }) };
@@ -25,6 +26,7 @@ afterEach(async () => {
 });
 afterAll(() => {
   editor.view.destroy();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -88,4 +90,21 @@ test('an older draw cannot overwrite or scroll a newer document', async () => {
   await pending;
   expect(pane().textContent).toBe('second');
   expect(scroll).not.toHaveBeenCalled();
+});
+
+test('a late preview leaves focus in a dialog opened during rendering', async () => {
+  editor.setDoc('pending');
+  const pending = toggle();
+  const dialog = document.createElement('div');
+  dialog.setAttribute('role', 'dialog');
+  const button = dialog.appendChild(document.createElement('button'));
+  document.body.append(dialog);
+  button.focus();
+  try {
+    await pending;
+    expect(document.body.classList.contains('viewing')).toBe(true);
+    expect(document.activeElement).toBe(button);
+  } finally {
+    dialog.remove();
+  }
 });

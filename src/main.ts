@@ -82,10 +82,20 @@ function setFormat(next: Format): void {
   if (changed && !starting) void applyLanguage();
 }
 
+let loadingView = false;
+
 async function toggleView(): Promise<void> {
-  const { doc } = editor.view.state;
-  preview ??= await import('./preview');
-  if (doc === editor.view.state.doc) await preview.toggleView(source);
+  closePanels();
+  if (!preview) {
+    loadingView = !loadingView;
+    if (!loadingView) return;
+    const { doc } = editor.view.state;
+    preview = await import('./preview');
+    if (!loadingView) return;
+    loadingView = false;
+    if (doc !== editor.view.state.doc) return;
+  }
+  await preview.toggleView(source);
 }
 
 async function setView(on: boolean): Promise<void> {
@@ -124,8 +134,15 @@ async function showStatus(): Promise<void> {
 }
 
 async function find(replace: boolean): Promise<void> {
-  if (preview?.viewing()) await toggleView();
-  (await import('./find')).find(editor, replace);
+  closePanels();
+  loadingView = false;
+  if (preview?.viewing()) void preview.toggleView(source);
+  const target = replace ? 'replace' : 'find';
+  pending = target;
+  const search = await import('./find');
+  if (pending !== target) return;
+  pending = undefined;
+  search.find(editor, replace);
 }
 
 /** Turns focus mode and typewriter scrolling on or off, as the settings say. */
@@ -187,18 +204,48 @@ const actions = (): Action[] => [
   ...(recentFiles().length ? [{ title: 'Clear Recent Files', run: clearRecent }] : []),
 ];
 
+// A later command can supersede a dialog while its module is loading.
+let pending: 'settings' | 'themes' | 'palette' | 'find' | 'replace' | undefined;
+let settingsPanel: typeof import('./settings-panel') | undefined;
+let themeEditor: typeof import('./theme-editor') | undefined;
+let commandPalette: typeof import('./palette') | undefined;
+
+function closePanels(): void {
+  pending = undefined;
+  commandPalette?.closePalette();
+  settingsPanel?.closeSettings();
+  themeEditor?.closeThemes();
+}
+
 async function palette(): Promise<void> {
-  (await import('./palette')).togglePalette(actions());
+  pending = pending === 'palette' ? undefined : 'palette';
+  commandPalette ??= await import('./palette');
+  if (pending !== 'palette') return;
+  pending = undefined;
+  commandPalette.togglePalette(actions());
 }
 
 async function openSettings(): Promise<void> {
   themeEditor?.closeThemes();
-  (settingsPanel ??= await import('./settings-panel')).toggleSettings({
+  pending = pending === 'settings' ? undefined : 'settings';
+  settingsPanel ??= await import('./settings-panel');
+  if (pending !== 'settings') return;
+  pending = undefined;
+  settingsPanel.toggleSettings({
     actions,
     openThemes,
     recentCount: () => recentFiles().length,
     clearRecent,
   });
+}
+
+async function openThemes(): Promise<void> {
+  settingsPanel?.closeSettings();
+  pending = pending === 'themes' ? undefined : 'themes';
+  themeEditor ??= await import('./theme-editor');
+  if (pending !== 'themes') return;
+  pending = undefined;
+  void themeEditor.toggleThemes(previewTheme);
 }
 
 // Capture, so these win over the editor's own bindings for the same keys.
@@ -225,33 +272,33 @@ function applyMode(): void {
   void invoke('set_background', { color: background });
 }
 
+const themeLoads = { light: 0, dark: 0 };
+
 /** Loads the theme a slot points at, after the choice or the theme's file changed. */
 async function loadTheme(slot: (typeof slots)[number]): Promise<void> {
+  const turn = ++themeLoads[slot];
   const id = settings()[`${slot}Theme`];
   try {
     const loaded = await invoke<unknown>('load_theme', { id });
+    if (turn !== themeLoads[slot]) return;
     const problem = validateTheme(loaded);
     if (problem) throw problem;
     themes = { ...themes, [slot]: loaded as Theme };
     applyMode();
   } catch (problem) {
+    if (turn !== themeLoads[slot]) return;
     notice(`The theme "${id}" can't be used: ${problem}.`);
   }
 }
 
 /** Shows a theme that is being edited, if this window uses it. */
 function previewTheme(edited: Theme): void {
-  for (const slot of slots) if (settings()[`${slot}Theme`] === edited.id) themes = { ...themes, [slot]: edited };
+  for (const slot of slots) {
+    if (settings()[`${slot}Theme`] !== edited.id) continue;
+    themeLoads[slot]++;
+    themes = { ...themes, [slot]: edited };
+  }
   applyMode();
-}
-
-// Only one panel is open at a time.
-let settingsPanel: typeof import('./settings-panel') | undefined;
-let themeEditor: typeof import('./theme-editor') | undefined;
-
-async function openThemes(): Promise<void> {
-  settingsPanel?.closeSettings();
-  void (themeEditor ??= await import('./theme-editor')).toggleThemes(previewTheme);
 }
 
 const editorKeys: ReadonlySet<string> = new Set(['wordWrap', 'lineNumbers', 'highlightLine', 'tabSize', 'indentWithTabs', 'spellCheck']);

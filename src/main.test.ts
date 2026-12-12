@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { EditorView } from '@codemirror/view';
+import { clearMocks, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
+import { afterAll, expect, test, vi } from 'vitest';
+import { setSetting } from './settings';
+import ink from './themes/ink.json';
+import meadow from './themes/meadow.json';
+import paper from './themes/paper.json';
+import sepia from './themes/sepia.json';
+
+vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setInterval'] });
+vi.stubGlobal('matchMedia', () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {} }));
+HTMLElement.prototype.scrollTo = vi.fn();
+HTMLElement.prototype.scrollIntoView = vi.fn();
+document.body.innerHTML = '<main id="editor"></main>';
+window.__TEXTIO__ = {
+  settings: { defaultFormat: 'text' },
+  themes: { light: { ...paper, type: 'light' }, dark: { ...ink, type: 'dark' } },
+  session: null, restore: false, open: null, notices: [], measure: false,
+};
+const load = vi.fn();
+mockWindows('main');
+mockIPC((cmd) => {
+  if (cmd === 'load_theme') return load();
+  if (cmd === 'list_themes') return [{ id: 'paper', builtin: true, theme: paper }];
+});
+await import('./main');
+
+afterAll(() => {
+  EditorView.findFromDOM(document.querySelector('.cm-editor')!)?.destroy();
+  clearMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+function press(key: string, ctrlKey = true): void {
+  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true, cancelable: true }));
+}
+
+test('older theme choices cannot repaint the window or report stale errors', async () => {
+  let finish!: (value: unknown) => void;
+  let fail!: (reason: string) => void;
+  load.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+    .mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+    .mockResolvedValueOnce(meadow);
+  for (const id of ['sepia', 'mist', 'meadow']) setSetting('lightTheme', id);
+  const background = () => document.documentElement.style.getPropertyValue('--background');
+  await vi.waitFor(() => expect(background()).toBe(meadow.colors.background));
+  finish(sepia);
+  fail('out of date');
+  await vi.dynamicImportSettled();
+  expect(background()).toBe(meadow.colors.background);
+  expect(document.querySelector('.notice')).toBeNull();
+});
+
+test('Replace cancels pending settings and Find dismisses open settings', async () => {
+  press(',');
+  press('h');
+  await vi.dynamicImportSettled();
+  expect(document.querySelector('[role=dialog]')).toBeNull();
+  expect(document.activeElement?.getAttribute('name')).toBe('replace');
+  press(',');
+  await vi.dynamicImportSettled();
+  expect(document.activeElement?.closest('.settings')).not.toBeNull();
+  press('f');
+  await vi.dynamicImportSettled();
+  expect(document.querySelector('[role=dialog]')).toBeNull();
+  expect(document.activeElement?.getAttribute('name')).toBe('search');
+  press('Escape', false);
+});
+
+test('the palette returns to settings on Escape and dismisses them for a view switch', async () => {
+  press(',');
+  await vi.dynamicImportSettled();
+  const tab = document.querySelector<HTMLElement>('.settings nav button')!;
+  // jsdom has no layout. The selected tab is visible.
+  vi.spyOn(tab, 'getClientRects').mockReturnValue([new DOMRect()] as unknown as DOMRectList);
+  press('k');
+  await vi.dynamicImportSettled();
+  press('Escape', false);
+  expect(document.activeElement).toBe(tab);
+  press('k');
+  await vi.dynamicImportSettled();
+  const input = document.querySelector<HTMLInputElement>('.palette input')!;
+  input.value = 'Switch Between';
+  input.dispatchEvent(new Event('input'));
+  press('Enter', false);
+  await vi.dynamicImportSettled();
+  expect(document.querySelector('[role=dialog]')).toBeNull();
+  expect(document.activeElement?.id).toBe('preview');
+  press('Escape', false);
+});
+
+test('quick toggles cancel each other and pending search cannot steal focus', async () => {
+  for (const key of [',', 'k', 'e']) {
+    press(key);
+    press(key);
+    await vi.dynamicImportSettled();
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    expect(document.body.classList.contains('viewing')).toBe(false);
+  }
+  press('h');
+  press(',');
+  await vi.dynamicImportSettled();
+  expect(document.activeElement?.closest('.settings')).not.toBeNull();
+  press('Escape', false);
+});

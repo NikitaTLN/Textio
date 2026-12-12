@@ -21,7 +21,8 @@ test('word totals follow inserts, joins and deletes without rescanning unchanged
 });
 
 test('hiding the status line cancels a pending count until it is shown again', () => {
-  vi.useFakeTimers();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addListener() {}, removeListener() {} }));
   const editor = createEditor(document.body.appendChild(document.createElement('main')), defaults);
   const source = { editor, format: () => formatFor(null) };
   try {
@@ -35,6 +36,7 @@ test('hiding the status line cancels a pending count until it is shown again', (
     expect(document.querySelector('#status')!.textContent).toBe('Markdown  ·  1 word  ·  1:4');
   } finally {
     editor.view.destroy();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   }
 });
