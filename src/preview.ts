@@ -15,6 +15,7 @@ export interface Source {
 let source: Source;
 /** The scrolling area. Its child contains the rendered document. */
 let pane: HTMLElement | undefined;
+let stopTracking: (() => void) | undefined;
 let draws = 0;
 let requested = false;
 let rendered: { doc: Text; format: Format; options: RenderOptions; highlighted: boolean } | undefined;
@@ -26,6 +27,56 @@ const visible = () => document.body.classList.contains('viewing');
 const position = (el: HTMLElement) => el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
 // Switching modes lands at the same place at once, even with smooth scrolling on.
 const scrollTo = (el: HTMLElement, at: number) => el.scrollTo({ top: at ? at * (el.scrollHeight - el.clientHeight) : 0, behavior: 'instant' });
+
+// A shorter page can clamp scrollTop before its new size is reported.
+const moved = (el: HTMLElement, from: number) => Math.abs(el.scrollTop - Math.min(from, el.scrollHeight - el.clientHeight)) >= 1;
+
+function rangeAt(x: number, y: number) {
+  const caret = document.caretPositionFromPoint?.(x, y);
+  if (!caret) return document.caretRangeFromPoint?.(x, y); // Older webviews.
+  const range = document.createRange();
+  range.setStart(caret.offsetNode, caret.offset);
+  return range;
+}
+
+// Keep a character on the first visible line in place, even in a single long
+// paragraph. Measuring a range doesn't move focus or change the selection.
+function trackPosition(el: HTMLElement, page: Element) {
+  if (typeof ResizeObserver === 'undefined') return;
+  let anchor: { range: Range; y: number } | 'end' | undefined;
+  let lastTop = -1;
+
+  function remember() {
+    if (!moved(el, lastTop)) return;
+    lastTop = el.scrollTop;
+    anchor = undefined;
+    if (lastTop <= 0) return;
+    if (lastTop >= el.scrollHeight - el.clientHeight - 1) {
+      anchor = 'end';
+      return;
+    }
+    const range = rangeAt(page.getBoundingClientRect().left + 16, el.getBoundingClientRect().top + 8);
+    if (range && page.contains(range.startContainer)) anchor = { range, y: range.getBoundingClientRect().top };
+  }
+
+  const observer = new ResizeObserver(() => {
+    remember();
+    if (!anchor) return;
+    const top = anchor === 'end'
+      ? el.scrollHeight - el.clientHeight
+      : el.scrollTop + anchor.range.getBoundingClientRect().top - anchor.y;
+    if (Math.abs(top - el.scrollTop) >= 1) el.scrollTo({ top, behavior: 'instant' });
+    lastTop = el.scrollTop;
+  });
+  observer.observe(el);
+  observer.observe(page);
+  el.addEventListener('scroll', remember);
+  return () => {
+    anchor = undefined;
+    el.removeEventListener('scroll', remember);
+    observer.disconnect();
+  };
+}
 
 function focusPane(): void {
   // A dialog opened while the renderer loaded keeps the keyboard.
@@ -72,6 +123,8 @@ async function draw(keep = false): Promise<void> {
   } else if (!keep) {
     scrollTo(pane, 0);
   }
+  stopTracking?.();
+  stopTracking = trackPosition(pane, page);
   if (rendered && !rendered.highlighted) {
     void highlightCode(page, current).then(() => {
       if (current() && rendered) rendered.highlighted = true;
@@ -91,13 +144,28 @@ function cancelDraw(): void {
 }
 
 function leave(): void {
+  stopTracking?.();
+  stopTracking = undefined;
   cancelDraw();
   const { view } = source.editor;
-  const at = position(visible() ? pane! : view.scrollDOM);
+  const fromPreview = visible();
+  const at = position(fromPreview ? pane! : view.scrollDOM);
   document.body.classList.remove('viewing');
   // WebKit can scroll to the caret on focus, even with preventScroll.
   view.focus();
   scrollTo(view.scrollDOM, at);
+  // The hidden editor can still have its old line wraps. Correct the jump
+  // once CodeMirror measures the target viewport, unless input took over.
+  if (fromPreview && at > 0) {
+    const turn = draws, { state, scrollDOM } = view;
+    const initial = scrollDOM.scrollTop;
+    view.requestMeasure({
+      read: () => moved(scrollDOM, initial) ? null : at * (view.contentHeight - scrollDOM.clientHeight),
+      write: (top) => {
+        if (top !== null && turn === draws && view.state === state && view.hasFocus) scrollDOM.scrollTo({ top, behavior: 'instant' });
+      },
+    });
+  }
 }
 
 function create(): HTMLElement {

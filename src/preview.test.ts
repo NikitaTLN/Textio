@@ -210,3 +210,103 @@ test('a late preview leaves focus in a dialog opened during rendering', async ()
     dialog.remove();
   }
 });
+
+test.each(['resize', 'typing', 'scroll', 'toggle'])('returning to the editor uses the measured height unless interrupted (%s)', async (action) => {
+  editor.setDoc('first line\nmore text');
+  await toggle();
+  const { view } = editor;
+  const el = pane();
+  const height = vi.spyOn(el, 'scrollHeight', 'get').mockReturnValue(2000);
+  const measured = vi.spyOn(view, 'contentHeight', 'get').mockReturnValue(1200);
+  el.scrollTop = 1000;
+  let measureTarget!: () => void;
+  const measure = vi.spyOn(view, 'requestMeasure').mockImplementation((request) => {
+    if (request?.write) measureTarget = () => request.write!(request.read(view), view);
+  });
+  const scroll = vi.spyOn(view.scrollDOM, 'scrollTo');
+  try {
+    await toggle();
+    const finish = measureTarget;
+    if (action === 'typing') view.dispatch(view.state.replaceSelection('x'));
+    if (action === 'scroll') view.scrollDOM.scrollTop = 100;
+    if (action === 'toggle') await toggle();
+    scroll.mockClear();
+    finish();
+    if (action === 'resize') expect(scroll).toHaveBeenCalledWith({ top: 600, behavior: 'instant' });
+    else expect(scroll).not.toHaveBeenCalled();
+  } finally {
+    el.scrollTop = 0;
+    view.scrollDOM.scrollTop = 0;
+    height.mockRestore();
+    measured.mockRestore();
+    measure.mockRestore();
+    scroll.mockRestore();
+  }
+});
+
+test('reflow keeps the visible text through clamping, then follows explicit scrolling and the end', async () => {
+  // jsdom has no layout. Move the same text independently of the page's total height.
+  let resize = () => {};
+  const disconnect = vi.fn();
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect = disconnect;
+  });
+  editor.setDoc('one long paragraph');
+  await toggle();
+  const el = pane();
+  let height = 4000;
+  let textY = 2506;
+  const caret = document.createRange();
+  caret.setStart(el.querySelector('p')!.firstChild!, 4);
+  caret.getBoundingClientRect = () => new DOMRect(0, textY - el.scrollTop, 1, 16);
+  document.caretRangeFromPoint = vi.fn(() => caret);
+  Object.defineProperties(el, {
+    scrollHeight: { configurable: true, get: () => height },
+    clientHeight: { configurable: true, value: 500 },
+  });
+  const scroll = vi.spyOn(el, 'scrollTo').mockImplementation((options: ScrollToOptions | number) => {
+    if (typeof options === 'object') el.scrollTop = options.top ?? 0;
+  });
+  const move = (top: number) => {
+    el.scrollTop = top;
+    el.dispatchEvent(new Event('scroll'));
+  };
+  try {
+    resize();
+    expect(el.scrollTop).toBe(0);
+    move(2500);
+    height = 2200;
+    textY = 1156;
+    move(1700); // The browser clamps the old scroll position before reporting the resize.
+    resize();
+    expect(el.scrollTop).toBe(1150);
+
+    textY = 1308;
+    move(1300);
+    textY = 1948;
+    height = 3500;
+    resize();
+    expect(el.scrollTop).toBe(1940);
+    move(3000);
+    height = 4800;
+    resize();
+    expect(el.scrollTop).toBe(4300);
+    move(0);
+    height = 5000;
+    resize();
+    expect(el.scrollTop).toBe(0);
+    expect(document.activeElement).toBe(el);
+    expect(render).toHaveBeenCalledOnce();
+    await toggle();
+    expect(disconnect).toHaveBeenCalled();
+  } finally {
+    scroll.mockRestore();
+    el.scrollTop = 0;
+    Reflect.deleteProperty(el, 'scrollHeight');
+    Reflect.deleteProperty(el, 'clientHeight');
+    Reflect.deleteProperty(document, 'caretRangeFromPoint');
+    vi.stubGlobal('ResizeObserver', undefined);
+  }
+});
