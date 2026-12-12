@@ -3,7 +3,7 @@ import { language } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { clearMocks, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import { afterAll, expect, test, vi } from 'vitest';
-import { newFile, openFile } from './files';
+import { checkDisk, newFile, openFile } from './files';
 import { formatFor } from './formats/registry';
 import { setSetting } from './settings';
 import ink from './themes/ink.json';
@@ -24,9 +24,12 @@ window.__TEXTIO__ = {
 };
 const load = vi.fn();
 const loadMarkdown = vi.spyOn(formatFor(null), 'mode');
+let modified = 0;
 mockWindows('main');
 mockIPC((cmd) => {
-  if (cmd === 'read_file') return '# Opened';
+  if (cmd === 'plugin:dialog|message') return "Don't Save";
+  if (cmd === 'file_modified') return modified;
+  if (cmd === 'read_file') return modified ? 'Revision ' + modified : '# Opened';
   if (cmd === 'load_theme') return load();
   if (cmd === 'list_themes') return [{ id: 'paper', builtin: true, theme: paper }];
 });
@@ -140,5 +143,33 @@ test('quick toggles cancel each other and pending search cannot steal focus', as
   press(',');
   await vi.dynamicImportSettled();
   expect(document.activeElement?.closest('.settings')).not.toBeNull();
+  press('Escape', false);
+});
+
+test('Reload returns the keyboard to the document and leaves an active dialog alone', async () => {
+  await openFile('note.txt');
+  const reload = async (target: string, focusButton = true) => {
+    modified++;
+    await checkDisk();
+    const button = document.querySelector<HTMLButtonElement>('.notice button')!;
+    if (focusButton) button.focus();
+    button.click();
+    await vi.waitFor(() => expect(document.querySelector(target)?.textContent).toBe('Revision ' + modified));
+  };
+  await reload('.cm-content');
+  expect(document.activeElement).toBe(document.querySelector('.cm-content'));
+  press('e');
+  await vi.dynamicImportSettled();
+  await reload('#preview');
+  expect(document.activeElement?.id).toBe('preview');
+  press('Escape', false);
+  expect(document.activeElement).toBe(document.querySelector('.cm-content'));
+
+  press(',');
+  await vi.dynamicImportSettled();
+  const control = document.activeElement;
+  expect(control?.closest('.settings')).not.toBeNull();
+  await reload('.cm-content', false);
+  expect(document.activeElement).toBe(control);
   press('Escape', false);
 });

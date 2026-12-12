@@ -359,34 +359,41 @@ void getCurrentWebview().onDragDropEvent((event) => {
 
 const session = boot.session as { lastFile?: unknown; cursor?: unknown; recent?: unknown } | null;
 initFiles(editor, (path) => setFormat(formatOf(path)), session?.recent);
-if (boot.open) {
-  await openRequest(boot.open);
-} else if (boot.restore && typeof session?.lastFile === 'string') {
-  await openFile(session.lastFile, { cursor: typeof session.cursor === 'number' ? session.cursor : 0, quiet: true });
+
+// The bundled preview imports shared code from this entry. Let the module
+// finish evaluating while --view waits for that import.
+void start();
+
+async function start(): Promise<void> {
+  if (boot.open) {
+    await openRequest(boot.open);
+  } else if (boot.restore && typeof session?.lastFile === 'string') {
+    await openFile(session.lastFile, { cursor: typeof session.cursor === 'number' ? session.cursor : 0, quiet: true });
+  }
+
+  // Apply highlighting to the document that finished opening, if it has text.
+  starting = false;
+  void applyLanguage();
+  if (!preview?.viewing()) editor.view.focus();
+  if (boot.notices.length) notice(boot.notices.join(' '));
+  if (settings().vimKeys) void applyVim();
+  if (settings().focusMode || settings().typewriter) void applyWriting();
+  if (settings().statusLine) void showStatus();
+
+  if (boot.measure) {
+    // A task queued from a frame callback runs right after that frame is painted,
+    // so by then the editor is on screen and takes input.
+    requestAnimationFrame(() => setTimeout(() => void invoke('startup_done')));
+  }
+
+  // What the Rust side sends this window: settings another window saved, the
+  // Settings item of the macOS menu, and files the OS hands to the running app.
+  // For those, listen first, then take what came before.
+  void getCurrentWindow().listen('settings-saved', (event) => adoptSettings(event.payload));
+  void getCurrentWindow().listen('open-settings', openSettings);
+  void getCurrentWindow().listen('theme-saved', (event) => {
+    for (const slot of slots) if (settings()[`${slot}Theme`] === event.payload) void loadTheme(slot);
+  });
+  await getCurrentWindow().listen('open-request', openPending);
+  void openPending();
 }
-
-// Apply highlighting to the document that finished opening, if it has text.
-starting = false;
-void applyLanguage();
-if (!preview?.viewing()) editor.view.focus();
-if (boot.notices.length) notice(boot.notices.join(' '));
-if (settings().vimKeys) void applyVim();
-if (settings().focusMode || settings().typewriter) void applyWriting();
-if (settings().statusLine) void showStatus();
-
-if (boot.measure) {
-  // A task queued from a frame callback runs right after that frame is painted,
-  // so by then the editor is on screen and takes input.
-  requestAnimationFrame(() => setTimeout(() => void invoke('startup_done')));
-}
-
-// What the Rust side sends this window: settings another window saved, the
-// Settings item of the macOS menu, and files the OS hands to the running app.
-// For those, listen first, then take what came before.
-void getCurrentWindow().listen('settings-saved', (event) => adoptSettings(event.payload));
-void getCurrentWindow().listen('open-settings', openSettings);
-void getCurrentWindow().listen('theme-saved', (event) => {
-  for (const slot of slots) if (settings()[`${slot}Theme`] === event.payload) void loadTheme(slot);
-});
-await getCurrentWindow().listen('open-request', openPending);
-void openPending();
