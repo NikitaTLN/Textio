@@ -40,6 +40,10 @@ test('AltGr combinations are left alone, but Option works on macOS', () => {
   expect(shortcut(press('ƒ', 'KeyF', { metaKey: true, altKey: true }), true)).toBe('Mod-Alt-f');
 });
 
+test('Ctrl+Cmd+F stays available to the system for Full Screen', () => {
+  expect(shortcut(press('f', 'KeyF', { ctrlKey: true, metaKey: true }), true)).toBeNull();
+});
+
 test('shortcuts are shown the way each platform writes them', () => {
   expect(keyLabel('Mod-Shift-s', true)).toBe('⇧⌘S');
   expect(keyLabel('Mod-Shift-s', false)).toBe('Ctrl+Shift+S');

@@ -41,7 +41,7 @@ test('--view finishes evaluating the entry before preview needs it, then handles
   const entry = import('./main');
   await entry;
   await vi.waitFor(() => expect(events.at(-1)).toBe('pending on preview'));
-  expect(events.slice(-5)).toEqual(['settings-saved', 'open-settings', 'theme-saved', 'open-request', 'pending on preview']);
+  expect(events.slice(-4)).toEqual(['settings-saved', 'theme-saved', 'open-request', 'pending on preview']);
   await vi.waitFor(() => expect(ready).toHaveBeenCalledWith('preview'));
   expect(document.querySelector('#preview')?.textContent).toBe('Opened');
   expect(document.querySelector('.notice')?.textContent).toBe('Startup notice');

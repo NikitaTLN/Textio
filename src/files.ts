@@ -19,6 +19,7 @@ let conflict = false;
 let recent: string[] = [];
 export const explorerSession: { folder?: unknown; explorerWidth?: unknown } = {};
 let diskChange: Promise<unknown> | undefined;
+let savingSession = Promise.resolve();
 
 const RECENT_MAX = 10;
 
@@ -40,8 +41,7 @@ export function initFiles(
 ): void {
   editor = e;
   documentChanged = onDocument;
-  const recentFiles = session?.recent;
-  recent = Array.isArray(recentFiles) ? recentFiles.filter((p) => typeof p === 'string').slice(0, RECENT_MAX) : [];
+  adoptRecent(session?.recent);
   explorerSession.folder = session?.folder;
   explorerSession.explorerWidth = session?.explorerWidth;
   setDirty(false, true);
@@ -92,17 +92,23 @@ export async function checkDisk(): Promise<void> {
 export const autosave = (): Promise<boolean> | false => path !== null && dirty && !conflict && saveFile();
 
 /** Remembers the open file and cursor so the next start can reopen them. */
-export function saveSession(): Promise<void> {
-  const cursor = editor.view.state.selection.main.head;
-  // A failed write only loses the cursor position, so it isn't worth a notice.
-  return invoke<void>('save_session', { session: { lastFile: path, cursor, recent, ...explorerSession } }).catch(console.warn);
+export function saveSession(recentChange?: { path: string | null } | { recent: string[] }): Promise<void> {
+  const session = { lastFile: path, cursor: editor.view.state.selection.main.head, ...explorerSession };
+  // Session data is optional, so a failed write isn't worth a notice.
+  return (savingSession = savingSession.then(() => invoke<void>('save_session', { session, recentChange })).catch(console.warn));
 }
 
 export const recentFiles = (): readonly string[] => recent;
 
+export function adoptRecent(files: unknown): void {
+  recent = Array.isArray(files)
+    ? [...new Set(files.filter((file): file is string => typeof file === 'string' && file.length > 0))].slice(0, RECENT_MAX)
+    : [];
+}
+
 export function clearRecent(): void {
   recent = [];
-  void saveSession();
+  void saveSession({ path: null });
 }
 
 function remember(p: string | null): void {
@@ -118,18 +124,19 @@ export function followRename(move: (old: string) => string): void {
     setDirty(dirty, true);
     documentChanged(path);
   }
-  void saveSession();
+  void saveSession({ recent });
 }
 
-function show(text: string, cursor: number, p: string | null): void {
+function show(text: string, cursor: number, p: string | null, addToRecent = true): void {
   diskTime = null;
   conflict = false;
   crlf = text.includes('\r\n');
   editor.setDoc(text, cursor);
   path = p;
-  remember(p);
+  const recentPath = addToRecent ? p : null;
+  remember(recentPath);
   setDirty(false, true);
-  void saveSession();
+  void saveSession(recentPath ? { path: recentPath } : undefined);
   documentChanged(path);
 }
 
@@ -160,15 +167,17 @@ export interface OpenOptions {
   quiet?: boolean;
   /** Start an empty document at this path when the file doesn't exist yet. */
   create?: boolean;
+  /** Restoring the previous document keeps the saved recent-files list as it was. */
+  restore?: boolean;
 }
 
 /** Opens `p`, or asks which file to open. */
-export async function openFile(p?: string, { cursor = 0, quiet = false, create = false }: OpenOptions = {}): Promise<void> {
+export async function openFile(p?: string, { cursor = 0, quiet = false, create = false, restore = false }: OpenOptions = {}): Promise<void> {
   if (!(await confirmDiscard())) return;
   const chosen = p ?? (await open({ multiple: false, directory: false }));
   if (typeof chosen !== 'string') return;
   try {
-    show(await invoke<string>('read_file', { path: chosen }), cursor, chosen);
+    show(await invoke<string>('read_file', { path: chosen }), cursor, chosen, !restore);
     await synced(chosen);
   } catch (err) {
     if (create && err === 'not found') show('', 0, chosen);
@@ -207,7 +216,7 @@ async function writeFile(as: boolean): Promise<boolean> {
   remember(target);
   // Anything typed while the write was running is still unsaved.
   setDirty(editor.view.state.doc !== doc, true);
-  void saveSession();
+  void saveSession({ path: target });
   await synced(target);
   if (moved) documentChanged(path, true);
   return true;

@@ -4,6 +4,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Action } from './actions';
 import { createEditor, type EditorOptions } from './editor';
 import {
+  adoptRecent,
   autosave,
   baseName,
   checkDisk,
@@ -20,13 +21,17 @@ import {
   saveSession,
 } from './files';
 import { formatFor, formats, type Format } from './formats/registry';
-import { keyLabel, shortcut } from './keys';
+import { isMac, keyLabel, shortcut } from './keys';
 import { adoptSettings, initSettings, onSettingChange, setSetting, settings } from './settings';
 import { notice } from './notice';
 import { applyTheme, pickTheme, validateTheme, type Theme } from './theme';
 
 const boot = window.__TEXTIO__;
-initSettings(boot.settings, (all) => void invoke('save_settings', { settings: all }).catch(console.warn));
+const appWindow = getCurrentWindow();
+let savingSettings = Promise.resolve();
+initSettings(boot.settings, (all) => {
+  savingSettings = savingSettings.then(() => invoke<void>('save_settings', { settings: all })).catch(console.warn);
+});
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const slots = ['light', 'dark'] as const;
@@ -224,7 +229,7 @@ const fixed: Action[] = [
   { title: 'New Window', keys: ['Mod-Shift-n'], run: () => invoke('new_window', { request: null }) },
   { title: 'Switch Between Edit and View', keys: ['Mod-e'], run: toggleView },
   { title: 'Find', keys: ['Mod-f'], run: () => find(false) },
-  { title: 'Replace', keys: ['Mod-Alt-f', 'Mod-h'], run: () => find(true) },
+  { title: 'Replace', keys: isMac ? ['Mod-Alt-f'] : ['Mod-h'], run: () => find(true) },
   { title: 'Command Palette', keys: ['Mod-k'], run: palette },
   { title: 'Settings', keys: ['Mod-,'], run: openSettings },
   { title: 'Themes', run: openThemes },
@@ -243,10 +248,12 @@ const fixed: Action[] = [
   ...formats.map((f) => ({ title: `Format: ${f.name}`, run: () => setFormat(f) })),
 ];
 
+const clearRecentAction: Action = { title: 'Clear Recent Files', run: clearRecent };
+
 const actions = (): Action[] => [
   ...fixed,
   ...recentFiles().map((path) => ({ title: `Open Recent: ${baseName(path)}`, run: () => openFile(path) })),
-  ...(recentFiles().length ? [{ title: 'Clear Recent Files', run: clearRecent }] : []),
+  ...(recentFiles().length ? [clearRecentAction] : []),
 ];
 
 // A later command can supersede a dialog while its module is loading.
@@ -293,7 +300,8 @@ async function openThemes(): Promise<void> {
   void themeEditor.toggleThemes(previewTheme);
 }
 
-// Capture, so these win over the editor's own bindings for the same keys.
+// Capture, so these win over the editor's own bindings. WKWebView only sends
+// an unhandled key equivalent back to AppKit to try against the menu.
 window.addEventListener(
   'keydown',
   (e) => {
@@ -393,6 +401,14 @@ initFiles(editor, (path, saved) => {
   setFormat(formatOf(path));
   explorer?.documentUpdated(path, saved);
 }, session);
+void appWindow.listen('recent-changed', (event) => adoptRecent(event.payload));
+if (isMac) {
+  void appWindow.listen<{ action: string } | { path: string }>('menu-action', ({ payload }) => {
+    if ('path' in payload) return void openFile(payload.path);
+    const action = payload.action === clearRecentAction.title ? clearRecentAction : fixed.find(({ title }) => title === payload.action);
+    void action?.run();
+  });
+}
 
 // The bundled preview imports shared code from this entry. Let the module
 // finish evaluating while --view waits for that import.
@@ -402,7 +418,7 @@ async function start(): Promise<void> {
   if (boot.open) {
     await openRequest(boot.open);
   } else if (boot.restore && typeof session?.lastFile === 'string') {
-    await openFile(session.lastFile, { cursor: typeof session.cursor === 'number' ? session.cursor : 0, quiet: true });
+    await openFile(session.lastFile, { cursor: typeof session.cursor === 'number' ? session.cursor : 0, quiet: true, restore: true });
   }
 
   // Apply highlighting to the document that finished opening, if it has text.
@@ -420,14 +436,11 @@ async function start(): Promise<void> {
     requestAnimationFrame(() => setTimeout(() => void invoke('startup_done')));
   }
 
-  // What the Rust side sends this window: settings another window saved, the
-  // Settings item of the macOS menu, and files the OS hands to the running app.
-  // For those, listen first, then take what came before.
-  void getCurrentWindow().listen('settings-saved', (event) => adoptSettings(event.payload));
-  void getCurrentWindow().listen('open-settings', openSettings);
-  void getCurrentWindow().listen('theme-saved', (event) => {
+  void appWindow.listen('settings-saved', (event) => adoptSettings(event.payload));
+  void appWindow.listen('theme-saved', (event) => {
     for (const slot of slots) if (settings()[`${slot}Theme`] === event.payload) void loadTheme(slot);
   });
-  await getCurrentWindow().listen('open-request', openPending);
+  // Listen for files the OS hands the running app, then take any pending ones.
+  await appWindow.listen('open-request', openPending);
   void openPending();
 }
