@@ -199,7 +199,63 @@ test('the app hears about a new document and a new path, but not a plain save', 
   expect(documentChanged).toHaveBeenCalledTimes(2);
   dialog.save.mockResolvedValueOnce('/docs/copy.adoc');
   await files.saveFile(true);
-  expect(documentChanged).toHaveBeenLastCalledWith('/docs/copy.adoc');
+  expect(documentChanged).toHaveBeenLastCalledWith('/docs/copy.adoc', true);
+});
+
+test('session saves preserve explorer fields before the explorer has loaded', async () => {
+  const explorer = { folder: '/notes', explorerWidth: 315 };
+  files.initFiles(editor, documentChanged, { ...explorer, recent: ['/docs/unix.md'] });
+  await files.saveSession();
+  expect(invoke).toHaveBeenLastCalledWith('save_session', {
+    session: { lastFile: null, cursor: 0, recent: ['/docs/unix.md'], ...explorer },
+  });
+});
+
+test.each([
+  ['/docs/unix.md', '/docs/notes.md'],
+  ['/docs', '/renamed'],
+])('the open document follows a rename from %s to %s', async (from, to) => {
+  await files.openFile('/docs/windows.md');
+  await files.openFile('/docs/unix.md', { cursor: 4 });
+  type('mine');
+  const before = state;
+  const old = '/docs/unix.md';
+  const next = to + old.slice(from.length);
+  elsewhere(old, 'an outside edit');
+  await files.checkDisk();
+  disk[next] = disk[old]!;
+  times[next] = times[old]!;
+  const readCount = invoke.mock.calls.filter(([cmd]) => cmd === 'read_file').length;
+  files.followRename((p) => p === from || p.startsWith(from + '/') ? to + p.slice(from.length) : p);
+  expect(files.currentPath()).toBe(next);
+  expect(files.recentFiles()).toEqual([next, from === '/docs' ? '/renamed/windows.md' : '/docs/windows.md']);
+  expect(title()).toBe(`${files.baseName(next)} •`);
+  expect(state).toBe(before);
+  expect(invoke.mock.calls.filter(([cmd]) => cmd === 'read_file')).toHaveLength(readCount);
+  expect(invoke).toHaveBeenLastCalledWith('save_session', {
+    session: expect.objectContaining({ lastFile: next, cursor: 4, recent: files.recentFiles() }),
+  });
+  expect(files.autosave()).toBe(false);
+  await files.checkDisk();
+  expect(notice).toHaveBeenCalledTimes(1);
+});
+
+test('a save queued behind a rename writes to the new path', async () => {
+  await files.openFile('/docs/unix.md');
+  type('mine');
+  let renameDone!: () => void;
+  const renamed = new Promise<void>((resolve) => { renameDone = resolve; });
+  const operation = files.changeFiles(async () => {
+    await renamed;
+    files.followRename(() => '/docs/renamed.md');
+  });
+  const saving = files.saveFile();
+  expect(disk['/docs/renamed.md']).toBeUndefined();
+  renameDone();
+  await operation;
+  expect(await saving).toBe(true);
+  expect(disk['/docs/renamed.md']).toContain('mine');
+  expect(disk['/docs/unix.md']).not.toContain('mine');
 });
 
 test('recent files are newest first, without repeats, and at most ten', async () => {
