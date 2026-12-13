@@ -1,9 +1,10 @@
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { Editor } from './editor';
+import { currentPath } from './files';
 import { escapeHtml, type Format, type RenderOptions } from './formats/registry';
 import { highlightCode } from './highlight';
+import { previewContent } from './preview-images';
 import './preview.css';
-import { sanitize } from './sanitize';
 
 export interface Source {
   editor: Editor;
@@ -25,6 +26,7 @@ const scrollTo = (el: HTMLElement, at: number) => el.scrollTo({ top: at * (el.sc
 async function draw(): Promise<void> {
   const turn = ++draws;
   const format = source.format();
+  const path = currentPath();
   let html: string;
   try {
     const { render } = await format.renderer();
@@ -34,7 +36,7 @@ async function draw(): Promise<void> {
   }
   if (turn !== draws || !pane) return; // a newer draw has started
   const page = pane.firstElementChild!;
-  page.innerHTML = sanitize(html);
+  page.replaceChildren(previewContent(html, path));
   void highlightCode(page);
 }
 
@@ -53,6 +55,9 @@ function create(): HTMLElement {
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') leave();
   });
+  el.addEventListener('error', (e) => {
+    if (e.target instanceof HTMLImageElement) e.target.replaceWith(e.target.alt);
+  }, true);
   // Links never open inside the app: web links go to the system browser, and
   // links within the document scroll to their target.
   el.addEventListener('click', (e) => {
@@ -74,12 +79,21 @@ function create(): HTMLElement {
 export async function toggleView(from: Source): Promise<void> {
   source = from;
   if (viewing()) return leave();
-  pane ??= create();
+  const el = (pane ??= create());
   const at = position(source.editor.view.scrollDOM);
   await draw();
   document.body.classList.add('viewing');
-  scrollTo(pane, at);
-  pane.focus();
+  scrollTo(el, at);
+  el.focus();
+
+  if (!at) return;
+  const images = Array.from(el.querySelectorAll('img')).filter((image) => !image.complete && image.loading !== 'lazy');
+  if (!images.length) return;
+  const turn = draws;
+  const top = el.scrollTop;
+  void Promise.allSettled(images.map((image) => image.decode())).then(() => {
+    if (turn === draws && viewing() && el.scrollTop === top) scrollTo(el, at);
+  });
 }
 
 /** Redraws the view after another document was opened, or, with `keep`, after

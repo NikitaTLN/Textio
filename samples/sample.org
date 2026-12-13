@@ -5,6 +5,9 @@
 A paragraph with /emphasis/, *strong text*, +strikethrough+, =inline code=,
 and a [[https://orgmode.org][link]].
 
+#+attr_html: :alt A crescent moon above two hills
+[[./sample-image.svg]]
+
 ** Lists
 
 - First item

@@ -26,6 +26,7 @@
       window.custom = {};
       window.__TAURI_INTERNALS__ = {
         metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
+        convertFileSrc: (path) => path.split('/').map(encodeURIComponent).join('/'),
         transformCallback: () => 1,
         async invoke(cmd, args) {
           window.calls.push([cmd, args]);

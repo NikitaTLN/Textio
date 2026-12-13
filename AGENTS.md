@@ -81,7 +81,9 @@ Where the build differs from the brief, on the owner's instruction:
 - **No UI framework, no CSS framework, no bundled fonts.** Plain TypeScript, DOM,
   and CSS custom properties.
 - **Sanitize** all rendered output with DOMPurify before it reaches the DOM.
-  Links open in the system browser, never inside the app.
+  The view resolves local images after sanitizing and uses Tauri's asset
+  protocol with an image extension allowlist. HTML export keeps sanitized
+  image references portable. Links open in the system browser.
 - **Dependencies:** check the size and that the project is maintained before you
   add one. Prefer the smaller option, or none. Say in the PR why it's needed.
 - **Out of scope:** tabs, a file tree or sidebar, a toolbar, a menu bar,

@@ -8,6 +8,8 @@ tags: [markdown, sample]
 A paragraph with *emphasis*, **strong text**, ~~strikethrough~~, `inline code`,
 a [link](https://commonmark.org), and an autolink: https://example.com.
 
+![A crescent moon above two hills](sample-image.svg)
+
 ## Lists
 
 - First item

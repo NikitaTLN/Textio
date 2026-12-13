@@ -3,6 +3,8 @@
 A paragraph with _emphasis_, *strong text*, {-deleted text-}, `inline code`,
 and a [link](https://djot.net).
 
+![A crescent moon above two hills](sample-image.svg)
+
 ## Lists
 
 - First item

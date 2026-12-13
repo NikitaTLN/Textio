@@ -89,7 +89,9 @@ On macOS, use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
   files in the command palette, and asks before closing with unsaved changes.
   Optional autosave saves files you’ve already named and pauses if the file
   changes on disk. A notice lets you reload it. Choose **Export as HTML…** to
-  save the rendered document with the current theme and font settings.
+  save the rendered document with the current theme and font settings. The
+  view loads local images relative to the document. Save the HTML export
+  beside the source document to keep those image references working.
 
 Settings apply immediately and each section can be reset. Textio stores them in
 `settings.json` and custom themes in `themes/` in its app config folder
