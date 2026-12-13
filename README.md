@@ -51,8 +51,8 @@ then look for **Open Anyway** under **System Settings → Privacy & Security**.
 
 ## Formats
 
-Textio picks the format from the filename. Choose **Format: …** from the command
-palette to change it for the current document.
+Textio picks the format from the filename. Change it for the current document
+from the **Format** menu on macOS or with **Format: …** in the command palette.
 
 | Format | Extensions |
 |---|---|
@@ -65,7 +65,8 @@ palette to change it for the current document.
 
 ## Shortcuts and settings
 
-On macOS, use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
+On macOS, all command palette actions are also in the system menu bar.
+Use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
 
 | Action | Shortcut |
 |---|---|
@@ -83,20 +84,29 @@ On macOS, use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
 - **Appearance and fonts.** Choose separate light and dark themes from 16
   built-ins, or duplicate one in **Themes** and edit, import, or export it as
   JSON. Choose installed fonts separately for the editor, view, and interface.
-  Appearance also controls the spacing around the page and the corner button.
+  Appearance controls the corner button and page insets. Fresh settings use
+  24 px at the sides and 32 px at the top. Saved insets carry over on upgrade.
+  The corner button and line-number gutter have their own space.
 - **Writing.** Focus mode dims other paragraphs. Typewriter scrolling keeps your
-  cursor line centered. Smooth cursor motion and scrolling also respect the
-  system’s reduced-motion preference. Enable **Vim keys** for modal editing
-  and `:w`, `:q`, and `:wq`.
-- **Files.** Textio restores the last file and cursor position, lists recent
-  files in the command palette, and asks before closing with unsaved changes.
+  cursor line centered. **Line number gap** sets the space between line numbers
+  and text from 0 to 64 px (12 px by default). You can set it even when line
+  numbers are hidden. Both modes use the full available width by default.
+  Set a 20–400 character limit independently in **Writing → Column width** and
+  **View → Content width**. Nearby cursor moves and short scrolls glide, while
+  distant jumps are instant. Smooth motion respects the system’s reduced-motion
+  preference. Enable **Vim keys** for modal editing and `:w`, `:q`, and `:wq`.
+- **Files.** Textio restores the last file and cursor position and asks before
+  closing with unsaved changes. Find recent files in the command palette or
+  under **File → Open Recent** on macOS.
   The file explorer stays beside the document while you browse and filter a
   folder, open files, or create and rename files and folders. Turn on
   **Show hidden files** in Settings to include hidden entries, or turn off the
   filter field to keep only the tree.
   Optional autosave saves files you’ve already named and pauses if the file
   changes on disk. A notice lets you reload it. Choose **Export as HTML…** to
-  save the rendered document with the current theme and font settings.
+  save the rendered document with the current theme, fonts, and view width.
+  The view loads local images relative to the document. Save the HTML export
+  beside the source document to keep those image references working.
 - **Links.** In the view, web links open in your browser. A link to another
   document Textio can open, such as `[setup](docs/setup.md)`, opens it in a new
   window. Links to other kinds of files show a notice instead.

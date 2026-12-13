@@ -39,6 +39,8 @@ Where the build differs from the brief, on the owner's instruction:
   syntax highlighting, nothing rendered) and the view (the rendered document).
   There is no split view, so no divider and no scroll sync.
 - **macOS is supported** next to Linux and Windows.
+- **A macOS system menu bar** offers every command palette action, recent
+  files, and checkmarks for settings that can be toggled from the menu.
 - **A command line:** `textio [--view] [file]` (`src-tauri/src/cli.rs`). On
   macOS a run from a terminal hands the file to the running app with `open`
   and a `textio://` link, and exits; the app receives it as an "opened" event.
@@ -61,6 +63,11 @@ Where the build differs from the brief, on the owner's instruction:
 - **Default fonts are named system fonts**, still not bundled: Menlo in the
   editor and Charter in the view on macOS, with equivalents for Windows and
   Linux after them (`systemFonts` in `src/settings.ts`).
+- **Fluid width by default.** The editor and view use the available width
+  independently. A width of `0` means full width in `settings.json`. The
+  migration converts legacy 72-character editor and 68-character view defaults
+  to `0` and preserves saved insets, including 80 px and 0 px. Fresh settings
+  start with 24 px side padding and 32 px top padding.
 - **Vim keys** are a setting (`vimKeys`, off by default), toggled from the
   command palette. `:w`, `:q`, and `:wq` work.
 - **Local links open in Textio.** In the view, a link to a file in a format
@@ -93,9 +100,13 @@ Where the build differs from the brief, on the owner's instruction:
   Links never open inside the window: web and mail links go to the system
   browser, and links to documents Textio knows open in a new Textio window.
   Never hand a local file to another program, so a click can't start one.
+  The view resolves local images after sanitizing and uses Tauri's asset
+  protocol with an image extension allowlist. HTML export keeps sanitized
+  image references as written.
 - **Dependencies:** check the size and that the project is maintained before you
   add one. Prefer the smaller option, or none. Say in the PR why it's needed.
-- **Out of scope:** tabs, additional sidebars, a toolbar, a menu bar,
+- **Out of scope:** tabs, additional sidebars, a toolbar, an in-window menu
+  bar (including on Windows and Linux),
   WYSIWYG, plugins, cloud sync, collaboration, diagrams, git integration, an
   update checker, telemetry, and AI features. Don't add them without an
   explicit ask.
@@ -160,7 +171,8 @@ Keep this table up to date when commands change.
   test and the sanitizer test (`<script>` and `onerror=` are stripped) run for
   every format in the registry; add an attack string for the new one. Editor
   highlighting is one more file in `src/modes/`, most easily with `markup()`
-  from `src/modes/stream.ts`.
+  from `src/modes/stream.ts`. Add the display name to `FORMATS` in
+  `src-tauri/src/menu.rs` for the macOS Format menu.
 - **New built-in theme:** a JSON file in `src/themes/`, its id in
   `builtinThemes` in `src/theme.ts`, and a line in `BUILTIN` in
   `src-tauri/src/config.rs`. Tests fail if the three disagree, if the theme
@@ -176,9 +188,12 @@ Keep this table up to date when commands change.
   `migrations`, with a fixture test. Change settings with `setSetting()`, which
   applies and saves them and tells the other windows. React to a change in the
   `onSettingChange` handler in `src/main.ts`. If it is an action, add it to the
-  command palette too.
+  command palette too. For a toggle in the macOS menu, use `toggle` in
+  `src-tauri/src/menu.rs` with its setting key and default.
 - **New action:** add it to the `fixed` list in `src/main.ts`. That puts it in
-  the command palette; `keys` gives it a shortcut, which is optional.
+  the command palette. Add it to the macOS menu in `src-tauri/src/menu.rs`
+  using the same action title as its ID. If it has a shortcut, add the Cmd
+  equivalent to the menu item.
 
 ## Code style
 

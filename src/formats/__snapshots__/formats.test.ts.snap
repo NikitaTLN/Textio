@@ -8,6 +8,11 @@ exports[`AsciiDoc > renders its sample 1`] = `
 <p>A paragraph with <em>emphasis</em>, <strong>strong text</strong>, <code>inline code</code>, and a
 <a href="https://asciidoc.org">link</a>.</p>
 </div>
+<div class="imageblock">
+<div class="content">
+<img src="sample-image.svg" alt="A crescent moon above two hills">
+</div>
+</div>
 </div>
 </div>
 <div class="sect1">
@@ -97,6 +102,7 @@ exports[`Djot > renders its sample 1`] = `
 <h1>Djot sample</h1>
 <p>A paragraph with <em>emphasis</em>, <strong>strong text</strong>, <del>deleted text</del>, <code>inline code</code>,
 and a <a href="https://djot.net">link</a>.</p>
+<p><img alt="A crescent moon above two hills" src="sample-image.svg"></p>
 <section id="Lists">
 <h2>Lists</h2>
 <ul>
@@ -159,6 +165,7 @@ exports[`Markdown > renders its sample 1`] = `
 <p>A paragraph with <em>emphasis</em>, <strong>strong text</strong>, <s>strikethrough</s>, <code>inline code</code>,
 a <a href="https://commonmark.org">link</a>, an autolink: <a href="https://example.com">https://example.com</a>, and a
 <a href="sample.txt">local link</a> that opens another sample in a new window.</p>
+<p><img src="sample-image.svg" alt="A crescent moon above two hills"></p>
 <h2>Lists</h2>
 <ul>
 <li>
@@ -227,6 +234,7 @@ function greet(name) {
 exports[`Org-mode > renders its sample 1`] = `
 "<h1>Org-mode sample</h1><p>A paragraph with <em>emphasis</em>, <strong>strong text</strong>, <del>strikethrough</del>, <code class="inline-verbatim">inline code</code>,
 and a <a href="https://orgmode.org">link</a>.
+</p><p alt="A crescent moon above two hills"><img alt="A crescent moon above two hills" src="./sample-image.svg">
 </p><h2>Lists</h2><ul><li>First item
 </li><li>Second item
 <ol><li>Nested one
@@ -256,6 +264,7 @@ exports[`Textile > renders its sample 1`] = `
 "<h1>Textile sample</h1>
 <p>A paragraph with <em>emphasis</em>, <strong>strong text</strong>, <del>deleted text</del>, <code>inline code</code>,<br>
 and a <a href="https://textile-lang.com">link</a>.</p>
+<p><img src="sample-image.svg" title="A crescent moon above two hills" alt="A crescent moon above two hills"></p>
 <h2>Lists</h2>
 <ul>
 	<li>First item</li>

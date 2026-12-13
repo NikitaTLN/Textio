@@ -25,13 +25,18 @@ const BUILTIN: [(&str, &str); 16] = [
     ("vscode-dark", include_str!("../../src/themes/vscode-dark.json")),
 ];
 
-/// Where settings.json, session.json, and themes/ live. `TEXTIO_CONFIG_DIR`
-/// overrides it, so tests and measurements can run against a clean folder.
+fn nonempty_dir(value: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    value.filter(|dir| !dir.is_empty()).map(PathBuf::from)
+}
+
+/// An empty override should still let benchmarks use a private directory.
+pub fn dir_override() -> Option<PathBuf> {
+    nonempty_dir(std::env::var_os("TEXTIO_CONFIG_DIR"))
+}
+
+/// Where settings.json, session.json, and themes/ live.
 pub fn dir(app: &AppHandle) -> PathBuf {
-    match std::env::var_os("TEXTIO_CONFIG_DIR") {
-        Some(dir) => dir.into(),
-        None => app.path().app_config_dir().unwrap_or_default(),
-    }
+    dir_override().unwrap_or_else(|| app.path().app_config_dir().unwrap_or_default())
 }
 
 /// A JSON file as a value. A missing or broken file gives `Null`; a broken one is logged.
@@ -120,6 +125,9 @@ fn start_theme(dir: &Path, id: &str, fallback: &str, notices: &mut Vec<String>) 
 pub struct Boot {
     /// Runs in the page before any of its scripts and hands it the start-up data.
     pub script: String,
+    #[cfg(target_os = "macos")]
+    pub settings: Value,
+    pub recent: Vec<String>,
     mode: String,
     light: Color,
     dark: Color,
@@ -142,6 +150,7 @@ impl Boot {
 /// it should open instead.
 pub fn boot(dir: &Path, measure: bool, restore: bool, open: Option<Value>) -> Boot {
     let settings = read_json(&dir.join("settings.json"));
+    let session = read_json(&dir.join("session.json"));
     let mut notices = Vec::new();
     let light = start_theme(dir, settings["lightTheme"].as_str().unwrap_or("paper"), "paper", &mut notices);
     let dark = start_theme(dir, settings["darkTheme"].as_str().unwrap_or("ink"), "ink", &mut notices);
@@ -149,22 +158,53 @@ pub fn boot(dir: &Path, measure: bool, restore: bool, open: Option<Value>) -> Bo
         let (r, g, b) = theme["colors"]["background"].as_str().and_then(parse_hex).unwrap_or(fallback);
         Color(r, g, b, 255)
     };
-    let boot = Boot {
-        script: String::new(),
-        mode: settings["mode"].as_str().unwrap_or("system").to_owned(),
-        light: background(&light, (255, 255, 255)),
-        dark: background(&dark, (0, 0, 0)),
-    };
     let data = json!({
         "settings": settings,
         "themes": { "light": light, "dark": dark },
-        "session": read_json(&dir.join("session.json")),
+        "session": session,
         "restore": restore,
         "open": open,
         "notices": notices,
         "measure": measure,
     });
-    Boot { script: format!("window.__TEXTIO__ = {data};"), ..boot }
+    Boot {
+        script: format!("window.__TEXTIO__ = {data};"),
+        mode: settings["mode"].as_str().unwrap_or("system").to_owned(),
+        light: background(&light, (255, 255, 255)),
+        dark: background(&dark, (0, 0, 0)),
+        #[cfg(target_os = "macos")]
+        settings,
+        recent: recent_files(&session),
+    }
+}
+
+const RECENT_MAX: usize = 10;
+
+pub fn recent_files(session: &Value) -> Vec<String> {
+    let mut recent = Vec::new();
+    for path in session["recent"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        if !path.is_empty() && !recent.iter().any(|entry| entry == path) {
+            recent.push(path.to_owned());
+            if recent.len() == RECENT_MAX {
+                break;
+            }
+        }
+    }
+    recent
+}
+
+/// Updates the shared list only for an open, save, or explicit clear.
+pub fn change_recent(recent: &mut Vec<String>, path: Option<&Value>) -> bool {
+    match path {
+        Some(Value::String(path)) if !path.is_empty() && recent.first() != Some(path) => {
+            recent.retain(|entry| entry != path);
+            recent.insert(0, path.clone());
+            recent.truncate(RECENT_MAX);
+        }
+        Some(Value::Null) if !recent.is_empty() => recent.clear(),
+        _ => return false,
+    }
+    true
 }
 
 /// Writes `settings.json` or `session.json`.
@@ -183,6 +223,15 @@ pub fn parse_hex(color: &str) -> Option<(u8, u8, u8)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_config_override_is_unset() {
+        assert_eq!(nonempty_dir(None), None);
+        assert_eq!(nonempty_dir(Some("".into())), None);
+        for dir in ["relative/path", " config ", " "] {
+            assert_eq!(nonempty_dir(Some(dir.into())), Some(PathBuf::from(dir)));
+        }
+    }
 
     /// A fresh, empty folder for one test.
     fn temp(name: &str) -> PathBuf {
@@ -208,6 +257,25 @@ mod tests {
         assert_eq!(data["themes"]["dark"]["id"], "ink");
         assert_eq!(boot.background(false), Color(0xfa, 0xf8, 0xf3, 255));
         assert_eq!(boot.background(true), Color(0x1d, 0x1f, 0x23, 255));
+    }
+
+    #[test]
+    fn recent_file_updates_keep_the_shared_order_and_only_clear_on_request() {
+        let session = json!({ "recent": ["/a.md", false, "/b.md", "/a.md"] });
+        let mut recent = recent_files(&session);
+        assert_eq!(recent, ["/a.md", "/b.md"]);
+        assert!(change_recent(&mut recent, Some(&json!("/b.md"))));
+        assert!(change_recent(&mut recent, Some(&json!("/c.md"))));
+        assert!(!change_recent(&mut recent, None));
+        assert_eq!(recent, ["/c.md", "/b.md", "/a.md"]);
+        for i in 0..15 {
+            assert!(change_recent(&mut recent, Some(&json!(format!("/{i}.md")))));
+        }
+        assert_eq!(recent.len(), 10);
+        assert_eq!(recent[0], "/14.md");
+        assert!(change_recent(&mut recent, Some(&Value::Null)));
+        assert!(!change_recent(&mut recent, None));
+        assert!(recent.is_empty());
     }
 
     #[test]

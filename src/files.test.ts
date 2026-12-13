@@ -95,7 +95,17 @@ test('opening a file restores the cursor and remembers it for the next start', a
   await files.openFile('/docs/unix.md', { cursor: 4 });
   expect(state.selection.main.head).toBe(4);
   expect(invoke).toHaveBeenCalledWith('save_session', {
-    session: { lastFile: '/docs/unix.md', cursor: 4, recent: ['/docs/unix.md'] },
+    session: { lastFile: '/docs/unix.md', cursor: 4 },
+    recentChange: { path: '/docs/unix.md' },
+  });
+});
+
+test('restoring the last document leaves cleared recent files empty', async () => {
+  await files.openFile('/docs/unix.md', { restore: true });
+  expect(files.recentFiles()).toEqual([]);
+  expect(invoke).toHaveBeenCalledWith('save_session', {
+    session: { lastFile: '/docs/unix.md', cursor: 0 },
+    recentChange: undefined,
   });
 });
 
@@ -207,8 +217,10 @@ test('session saves preserve explorer fields before the explorer has loaded', as
   files.initFiles(editor, documentChanged, { ...explorer, recent: ['/docs/unix.md'] });
   await files.saveSession();
   expect(invoke).toHaveBeenLastCalledWith('save_session', {
-    session: { lastFile: null, cursor: 0, recent: ['/docs/unix.md'], ...explorer },
+    session: { lastFile: null, cursor: 0, ...explorer },
+    recentChange: undefined,
   });
+  expect(files.recentFiles()).toEqual(['/docs/unix.md']);
 });
 
 test.each([
@@ -232,9 +244,11 @@ test.each([
   expect(title()).toBe(`${files.baseName(next)} •`);
   expect(state).toBe(before);
   expect(invoke.mock.calls.filter(([cmd]) => cmd === 'read_file')).toHaveLength(readCount);
-  expect(invoke).toHaveBeenLastCalledWith('save_session', {
-    session: expect.objectContaining({ lastFile: next, cursor: 4, recent: files.recentFiles() }),
-  });
+  // The renamed list goes to Rust, which shares it with the other windows and the menu.
+  await vi.waitFor(() => expect(invoke).toHaveBeenLastCalledWith('save_session', {
+    session: expect.objectContaining({ lastFile: next, cursor: 4 }),
+    recentChange: { recent: files.recentFiles() },
+  }));
   expect(files.autosave()).toBe(false);
   await files.checkDisk();
   expect(notice).toHaveBeenCalledTimes(1);

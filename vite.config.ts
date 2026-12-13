@@ -11,5 +11,13 @@ export default defineConfig({
     // The system webviews Tauri runs on: WebView2, WebKitGTK, and WKWebView.
     target: ['chrome105', 'safari15'],
     modulePreload: { polyfill: false },
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Keep the entry's static dependencies together and leave dynamic imports lazy.
+          groups: [{ name: 'startup', tags: ['$initial'] }],
+        },
+      },
+    },
   },
 });

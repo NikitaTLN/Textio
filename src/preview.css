@@ -1,9 +1,8 @@
 /* The rendered view. Colors come from the theme's preview and code tokens. */
-#preview {
+:where(body) > #preview {
   display: none;
-  height: 100%;
   overflow: auto;
-  padding: var(--pad-y) var(--pad-x) 30vh;
+  padding: min(var(--pad-y), 50vh) min(var(--pad-x), max(0px, 50vw - 96px)) 30vh;
   scroll-behavior: var(--scroll-behavior);
   outline: none;
   color: var(--preview-text);
@@ -11,58 +10,58 @@
   font-size: var(--preview-size);
   line-height: var(--preview-line-height);
   letter-spacing: var(--preview-letter-spacing);
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
-body.viewing #preview {
+body.viewing > #preview {
   display: block;
 }
 
-body.viewing #editor {
+body.viewing > #editor {
   display: none;
 }
 
-#preview > div {
+:where(body) > #preview > div {
   max-width: var(--preview-width);
   margin-inline: auto;
 }
 
-#preview :is(p, ul, ol, dl, pre, table, blockquote, figure, hr, details, .math) {
-  margin-block: 0 1.15em;
+:where(body) > #preview :where(p, ul, ol, dl, pre, table, blockquote, figure, hr, details, .math) {
+  margin-block: 0 1em;
 }
 
-#preview :is(h1, h2, h3, h4, h5, h6) {
-  margin-block: 1.8em 0.6em;
+:where(body) > #preview :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.25em 0.5em;
   color: var(--preview-heading);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.25;
   text-wrap: balance;
 }
 
-#preview > div > :first-child,
-#preview > div > :first-child > :first-child {
+:where(body) > #preview > div > :first-child,
+:where(body) > #preview > div > :first-child > :first-child {
   margin-top: 0;
 }
 
-#preview h1 {
+:where(body) > #preview h1 {
   font-size: 2em;
   letter-spacing: -0.015em;
 }
 
-#preview h2 {
+:where(body) > #preview h2 {
   font-size: 1.5em;
   letter-spacing: -0.01em;
 }
 
-#preview h3 {
+:where(body) > #preview h3 {
   font-size: 1.22em;
 }
 
-#preview :is(h4, h5, h6) {
+:where(body) > #preview :is(h4, h5, h6) {
   font-size: 1em;
 }
 
-#preview a {
+:where(body) > #preview a {
   color: var(--preview-link);
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -70,176 +69,196 @@ body.viewing #editor {
   text-decoration-color: color-mix(in srgb, var(--preview-link) 40%, transparent);
 }
 
-#preview a:hover {
+:where(body) > #preview a:hover {
   text-decoration-color: currentColor;
 }
 
-#preview :is(ul, ol) {
-  padding-left: 1.5em;
+:where(body) > #preview a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-#preview li {
-  margin-block: 0.3em;
+:where(body) > #preview :is(ul, ol) {
+  padding-inline-start: 1.6em;
 }
 
-#preview li > :is(ul, ol, p) {
-  margin-block: 0.3em;
+:where(body) > #preview li + li,
+:where(body) > #preview li > :is(ul, ol) {
+  margin-block-start: 0.15em;
 }
 
-#preview li::marker {
+:where(body) > #preview li > :is(ul, ol, p) {
+  margin-block-end: 0;
+}
+
+:where(body) > #preview li > p + p {
+  margin-block-start: 0.5em;
+}
+
+:where(body) > #preview li::marker {
   color: var(--text-muted);
 }
 
-#preview li:is(.task, .task-list-item, [class*='checkbox']) {
+:where(body) > #preview :is(li.task, li.task-list-item, li[class*='checkbox'], .task-list > li) {
   list-style: none;
+  position: relative;
 }
 
-#preview li.task > input:first-child,
-#preview li.task > p > input:first-child {
-  margin: 0 0.5em 0 -1.4em;
+:where(body) > #preview :is(li.task, .task-list > li) > input:first-child,
+:where(body) > #preview li.task > p > input:first-child {
+  position: absolute;
+  inset-inline-start: -1.4em;
+  top: calc((var(--preview-line-height) - 0.85) * 0.5em);
+  width: 0.85em;
+  height: 0.85em;
+  margin: 0;
+  font: inherit;
   accent-color: var(--accent);
 }
 
-#preview blockquote {
+:where(body) > #preview blockquote {
   margin-inline: 0;
-  padding-left: 1.1em;
-  border-left: 3px solid var(--preview-blockquote-border);
+  padding-inline-start: 1em;
+  border-inline-start: 3px solid var(--preview-blockquote-border);
   color: var(--text-muted);
 }
 
-#preview blockquote > :last-child {
+:where(body) > #preview blockquote > :last-child {
   margin-bottom: 0;
 }
 
-#preview :is(code, kbd, samp, pre) {
+:where(body) > #preview :is(code, kbd, samp, pre) {
   font-family: var(--editor-font);
   font-size: 0.88em;
 }
 
-#preview :not(pre) > code {
+:where(body) > #preview :not(pre) > code {
   padding: 0.12em 0.36em;
   border-radius: 4px;
   background: var(--preview-code-background);
   color: var(--preview-inline-code);
 }
 
-#preview pre {
+:where(body) > #preview pre {
   overflow-x: auto;
-  padding: 0.95em 1.1em;
+  padding: min(1em, 5vw);
   border-radius: 8px;
   background: var(--preview-code-background);
   line-height: 1.55;
   tab-size: 4;
 }
 
-#preview pre code {
+:where(body) > #preview pre code {
   font-size: inherit;
 }
 
-#preview pre:is(.plain, .front-matter) {
+:where(body) > #preview pre:is(.plain, .front-matter) {
   white-space: pre-wrap;
 }
 
-#preview pre.plain {
+:where(body) > #preview pre.plain {
   padding: 0;
   background: none;
   font-size: 1em;
   line-height: inherit;
 }
 
-#preview pre.front-matter {
+:where(body) > #preview pre.front-matter {
   color: var(--text-muted);
 }
 
-#preview table {
+:where(body) > #preview table {
   display: block;
   overflow-x: auto;
+  overflow-wrap: normal;
   border-collapse: collapse;
   font-size: 0.94em;
+  font-variant-numeric: tabular-nums;
 }
 
-#preview :is(th, td) {
-  padding: 0.45em 0.85em;
+:where(body) > #preview :is(th, td) {
+  padding: 0.5em 0.75em;
   border-bottom: 1px solid var(--preview-table-border);
-  text-align: left;
+  text-align: start;
   vertical-align: top;
 }
 
-#preview th {
+:where(body) > #preview th {
   border-bottom-width: 2px;
   color: var(--preview-heading);
-  font-weight: 650;
+  font-weight: 600;
 }
 
-#preview hr {
+:where(body) > #preview hr {
   height: 1px;
   margin-block: 2.2em;
   border: 0;
   background: var(--preview-rule);
 }
 
-#preview :is(img, video, svg) {
+:where(body) > #preview :is(img, video, svg) {
   max-width: 100%;
   height: auto;
   border-radius: 6px;
 }
 
-#preview :is(sup, sub) {
+:where(body) > #preview :is(sup, sub) {
   line-height: 0;
 }
 
-#preview :is(.footnotes, .footdefs, [role='doc-endnotes']) {
+:where(body) > #preview :is(.footnotes, .footdefs, [role='doc-endnotes']) {
   color: var(--text-muted);
   font-size: 0.9em;
 }
 
-#preview .math {
+:where(body) > #preview .math {
   overflow-x: auto;
   text-align: center;
 }
 
-#preview .render-error {
+:where(body) > #preview .render-error {
   color: var(--text-muted);
 }
 
-#preview ::selection {
+:where(body) > #preview ::selection {
+  color: var(--text);
   background: var(--selection);
 }
 
 /* Code colors, the same ones the editor uses. */
-#preview .hljs-comment,
-#preview .hljs-quote {
+:where(body) > #preview .hljs-comment,
+:where(body) > #preview .hljs-quote {
   color: var(--code-comment);
 }
 
-#preview :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-name, .hljs-doctag, .hljs-meta .hljs-keyword) {
+:where(body) > #preview :is(.hljs-keyword, .hljs-selector-tag, .hljs-tag, .hljs-name, .hljs-doctag, .hljs-meta .hljs-keyword) {
   color: var(--code-keyword);
 }
 
-#preview :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-string, .hljs-char) {
+:where(body) > #preview :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-string, .hljs-char) {
   color: var(--code-string);
 }
 
-#preview :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet) {
+:where(body) > #preview :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet) {
   color: var(--code-number);
 }
 
-#preview :is(.hljs-title, .hljs-function, .hljs-attr, .hljs-attribute, .hljs-section, .hljs-selector-id) {
+:where(body) > #preview :is(.hljs-title, .hljs-function, .hljs-attr, .hljs-attribute, .hljs-section, .hljs-selector-id) {
   color: var(--code-function);
 }
 
-#preview :is(.hljs-type, .hljs-built_in, .hljs-title.class_, .hljs-selector-class, .hljs-variable.language_) {
+:where(body) > #preview :is(.hljs-type, .hljs-built_in, .hljs-title.class_, .hljs-selector-class, .hljs-variable.language_) {
   color: var(--code-type);
 }
 
-#preview :is(.hljs-punctuation, .hljs-operator, .hljs-meta, .hljs-deletion) {
+:where(body) > #preview :is(.hljs-punctuation, .hljs-operator, .hljs-meta, .hljs-deletion) {
   color: var(--code-punctuation);
 }
 
-#preview .hljs-emphasis {
+:where(body) > #preview .hljs-emphasis {
   font-style: italic;
 }
 
-#preview .hljs-strong {
+:where(body) > #preview .hljs-strong {
   font-weight: 700;
 }

@@ -9,6 +9,8 @@ A paragraph with *emphasis*, **strong text**, ~~strikethrough~~, `inline code`,
 a [link](https://commonmark.org), an autolink: https://example.com, and a
 [local link](sample.txt) that opens another sample in a new window.
 
+![A crescent moon above two hills](sample-image.svg)
+
 ## Lists
 
 - First item

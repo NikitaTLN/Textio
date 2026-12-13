@@ -11,7 +11,24 @@
   "app": {
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: asset: http://asset.localhost; connect-src ipc: http://ipc.localhost",
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "allow": [
+            "**/*.[pP][nN][gG]",
+            "**/*.[jJ][pP][gG]",
+            "**/*.[jJ][pP][eE][gG]",
+            "**/*.[gG][iI][fF]",
+            "**/*.[wW][eE][bB][pP]",
+            "**/*.[sS][vV][gG]",
+            "**/*.[aA][vV][iI][fF]",
+            "**/*.[bB][mM][pP]",
+            "**/*.[iI][cC][oO]"
+          ],
+          "requireLiteralLeadingDot": false
+        }
+      }
     }
   },
   "bundle": {

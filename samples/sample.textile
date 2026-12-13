@@ -3,6 +3,8 @@ h1. Textile sample
 A paragraph with _emphasis_, *strong text*, -deleted text-, @inline code@,
 and a "link":https://textile-lang.com.
 
+!sample-image.svg(A crescent moon above two hills)!
+
 h2. Lists
 
 * First item
