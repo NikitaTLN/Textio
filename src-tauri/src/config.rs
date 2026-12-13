@@ -120,6 +120,9 @@ fn start_theme(dir: &Path, id: &str, fallback: &str, notices: &mut Vec<String>) 
 pub struct Boot {
     /// Runs in the page before any of its scripts and hands it the start-up data.
     pub script: String,
+    #[cfg(target_os = "macos")]
+    pub settings: Value,
+    pub recent: Vec<String>,
     mode: String,
     light: Color,
     dark: Color,
@@ -142,6 +145,7 @@ impl Boot {
 /// it should open instead.
 pub fn boot(dir: &Path, measure: bool, restore: bool, open: Option<Value>) -> Boot {
     let settings = read_json(&dir.join("settings.json"));
+    let session = read_json(&dir.join("session.json"));
     let mut notices = Vec::new();
     let light = start_theme(dir, settings["lightTheme"].as_str().unwrap_or("paper"), "paper", &mut notices);
     let dark = start_theme(dir, settings["darkTheme"].as_str().unwrap_or("ink"), "ink", &mut notices);
@@ -149,22 +153,53 @@ pub fn boot(dir: &Path, measure: bool, restore: bool, open: Option<Value>) -> Bo
         let (r, g, b) = theme["colors"]["background"].as_str().and_then(parse_hex).unwrap_or(fallback);
         Color(r, g, b, 255)
     };
-    let boot = Boot {
-        script: String::new(),
-        mode: settings["mode"].as_str().unwrap_or("system").to_owned(),
-        light: background(&light, (255, 255, 255)),
-        dark: background(&dark, (0, 0, 0)),
-    };
     let data = json!({
         "settings": settings,
         "themes": { "light": light, "dark": dark },
-        "session": read_json(&dir.join("session.json")),
+        "session": session,
         "restore": restore,
         "open": open,
         "notices": notices,
         "measure": measure,
     });
-    Boot { script: format!("window.__TEXTIO__ = {data};"), ..boot }
+    Boot {
+        script: format!("window.__TEXTIO__ = {data};"),
+        mode: settings["mode"].as_str().unwrap_or("system").to_owned(),
+        light: background(&light, (255, 255, 255)),
+        dark: background(&dark, (0, 0, 0)),
+        #[cfg(target_os = "macos")]
+        settings,
+        recent: recent_files(&session),
+    }
+}
+
+const RECENT_MAX: usize = 10;
+
+fn recent_files(session: &Value) -> Vec<String> {
+    let mut recent = Vec::new();
+    for path in session["recent"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        if !path.is_empty() && !recent.iter().any(|entry| entry == path) {
+            recent.push(path.to_owned());
+            if recent.len() == RECENT_MAX {
+                break;
+            }
+        }
+    }
+    recent
+}
+
+/// Updates the shared list only for an open, save, or explicit clear.
+pub fn change_recent(recent: &mut Vec<String>, path: Option<&Value>) -> bool {
+    match path {
+        Some(Value::String(path)) if !path.is_empty() && recent.first() != Some(path) => {
+            recent.retain(|entry| entry != path);
+            recent.insert(0, path.clone());
+            recent.truncate(RECENT_MAX);
+        }
+        Some(Value::Null) if !recent.is_empty() => recent.clear(),
+        _ => return false,
+    }
+    true
 }
 
 /// Writes `settings.json` or `session.json`.
@@ -208,6 +243,25 @@ mod tests {
         assert_eq!(data["themes"]["dark"]["id"], "ink");
         assert_eq!(boot.background(false), Color(0xfa, 0xf8, 0xf3, 255));
         assert_eq!(boot.background(true), Color(0x1d, 0x1f, 0x23, 255));
+    }
+
+    #[test]
+    fn recent_file_updates_keep_the_shared_order_and_only_clear_on_request() {
+        let session = json!({ "recent": ["/a.md", false, "/b.md", "/a.md"] });
+        let mut recent = recent_files(&session);
+        assert_eq!(recent, ["/a.md", "/b.md"]);
+        assert!(change_recent(&mut recent, Some(&json!("/b.md"))));
+        assert!(change_recent(&mut recent, Some(&json!("/c.md"))));
+        assert!(!change_recent(&mut recent, None));
+        assert_eq!(recent, ["/c.md", "/b.md", "/a.md"]);
+        for i in 0..15 {
+            assert!(change_recent(&mut recent, Some(&json!(format!("/{i}.md")))));
+        }
+        assert_eq!(recent.len(), 10);
+        assert_eq!(recent[0], "/14.md");
+        assert!(change_recent(&mut recent, Some(&Value::Null)));
+        assert!(!change_recent(&mut recent, None));
+        assert!(recent.is_empty());
     }
 
     #[test]

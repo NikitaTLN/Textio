@@ -49,8 +49,8 @@ then look for **Open Anyway** under **System Settings → Privacy & Security**.
 
 ## Formats
 
-Textio picks the format from the filename. Choose **Format: …** from the command
-palette to change it for the current document.
+Textio picks the format from the filename. Change it for the current document
+from the **Format** menu on macOS or with **Format: …** in the command palette.
 
 | Format | Extensions |
 |---|---|
@@ -63,7 +63,8 @@ palette to change it for the current document.
 
 ## Shortcuts and settings
 
-On macOS, use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
+On macOS, all command palette actions are also in the system menu bar.
+Use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
 
 | Action | Shortcut |
 |---|---|
@@ -85,8 +86,9 @@ On macOS, use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
   cursor line centered. Smooth cursor motion and scrolling also respect the
   system’s reduced-motion preference. Enable **Vim keys** for modal editing
   and `:w`, `:q`, and `:wq`.
-- **Files.** Textio restores the last file and cursor position, lists recent
-  files in the command palette, and asks before closing with unsaved changes.
+- **Files.** Textio restores the last file and cursor position and asks before
+  closing with unsaved changes. Find recent files in the command palette or
+  under **File → Open Recent** on macOS.
   Optional autosave saves files you’ve already named and pauses if the file
   changes on disk. A notice lets you reload it. Choose **Export as HTML…** to
   save the rendered document with the current theme and font settings.

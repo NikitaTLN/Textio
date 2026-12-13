@@ -95,7 +95,17 @@ test('opening a file restores the cursor and remembers it for the next start', a
   await files.openFile('/docs/unix.md', { cursor: 4 });
   expect(state.selection.main.head).toBe(4);
   expect(invoke).toHaveBeenCalledWith('save_session', {
-    session: { lastFile: '/docs/unix.md', cursor: 4, recent: ['/docs/unix.md'] },
+    session: { lastFile: '/docs/unix.md', cursor: 4 },
+    recentChange: { path: '/docs/unix.md' },
+  });
+});
+
+test('restoring the last document leaves cleared recent files empty', async () => {
+  await files.openFile('/docs/unix.md', { restore: true });
+  expect(files.recentFiles()).toEqual([]);
+  expect(invoke).toHaveBeenCalledWith('save_session', {
+    session: { lastFile: '/docs/unix.md', cursor: 0 },
+    recentChange: undefined,
   });
 });
 

@@ -16,7 +16,7 @@
       window.__TEXTIO__ = {
         settings: JSON.parse(q.get('settings') ?? 'null'),
         themes: { light: paper, dark: ink },
-        session: file ? { lastFile: file, cursor: 0 } : null,
+        session: file ? { lastFile: file, cursor: 0, recent: [file] } : null,
         restore: true,
         open: null,
         notices: [],

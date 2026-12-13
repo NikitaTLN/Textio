@@ -1,6 +1,8 @@
 mod cli;
 mod config;
 mod fonts;
+#[cfg(target_os = "macos")]
+mod menu;
 
 use serde_json::Value;
 use std::collections::VecDeque;
@@ -20,6 +22,8 @@ struct Startup {
 /// Files the OS asked a running Textio to open, until a window takes them.
 #[derive(Default)]
 struct Pending(Mutex<VecDeque<Value>>);
+
+struct Recent(Mutex<Vec<String>>);
 
 #[tauri::command(async)]
 fn read_file(path: String) -> Result<String, String> {
@@ -44,19 +48,40 @@ fn write_file(path: String, text: String) -> Result<(), String> {
 }
 
 #[tauri::command(async)]
-fn save_session(app: AppHandle, session: Value) -> Result<(), String> {
-    config::save(&config::dir(&app), "session.json", &session).map_err(|err| err.to_string())
+fn save_session(
+    app: AppHandle,
+    recent: State<Recent>,
+    mut session: Value,
+    recent_change: Option<Value>,
+) -> Result<(), String> {
+    use tauri::Emitter;
+    let fields = session.as_object_mut().ok_or("invalid session")?;
+    let mut recent = recent.0.lock().unwrap();
+    let changed = config::change_recent(&mut recent, recent_change.as_ref().and_then(|change| change.get("path")));
+    fields.insert("recent".into(), serde_json::json!(*recent));
+    let saved = config::save(&config::dir(&app), "session.json", &session);
+    if changed {
+        #[cfg(target_os = "macos")]
+        menu::update_recent(&app, recent.clone());
+        let _ = app.emit("recent-changed", &*recent);
+    }
+    saved.map_err(|err| err.to_string())
 }
 
 /// Saves the settings and tells the other windows, so they all show the same.
 #[tauri::command(async)]
 fn save_settings(window: WebviewWindow, settings: Value) -> Result<(), String> {
     use tauri::{Emitter, Manager};
+    static SAVE: Mutex<()> = Mutex::new(());
+    let _saving = SAVE.lock().unwrap();
     let app = window.app_handle();
     for label in app.webview_windows().keys().filter(|label| *label != window.label()) {
         let _ = app.emit_to(label, "settings-saved", &settings);
     }
-    config::save(&config::dir(app), "settings.json", &settings).map_err(|err| err.to_string())
+    let saved = config::save(&config::dir(app), "settings.json", &settings);
+    #[cfg(target_os = "macos")]
+    menu::update_checks(app, settings);
+    saved.map_err(|err| err.to_string())
 }
 
 /// The installed fonts. Async, so the scan runs off the main thread.
@@ -106,12 +131,18 @@ fn take_open_request(pending: State<Pending>) -> Option<Value> {
 
 /// Opens an editor window. `restore` reopens the last file; `request` opens another one.
 fn open_window(app: &AppHandle, first: bool, measure: bool, restore: bool, request: Option<Value>) -> tauri::Result<()> {
+    use tauri::Manager;
     static OPENED: AtomicUsize = AtomicUsize::new(1);
     let label = match first {
         true => "main".to_owned(),
         false => format!("main-{}", OPENED.fetch_add(1, Ordering::Relaxed)),
     };
-    let boot = config::boot(&config::dir(app), measure, restore, request);
+    let mut boot = config::boot(&config::dir(app), measure, restore, request);
+    if first {
+        #[cfg(target_os = "macos")]
+        menu::install(app, &boot.settings, &boot.recent)?;
+        app.manage(Recent(Mutex::new(std::mem::take(&mut boot.recent))));
+    }
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::default())
         .title("Textio")
         .inner_size(880.0, 720.0)
@@ -146,65 +177,6 @@ fn startup_done(app: AppHandle, startup: State<Startup>) {
         println!("startup_ms={} ready_epoch_ms={epoch}", startup.started.elapsed().as_millis());
         app.exit(0);
     }
-}
-
-/// macOS always has a menu bar, and its Edit menu is what makes Cmd+C and
-/// Cmd+V work. This is the smallest standard one. Quit closes the windows
-/// instead of ending the process, so each can ask about unsaved changes, and
-/// Settings is where a Mac user looks for it.
-#[cfg(target_os = "macos")]
-fn mac_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
-    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem as Item, Submenu};
-    let quit = MenuItem::with_id(app, "quit", "Quit Textio", true, Some("Cmd+Q"))?;
-    let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("Cmd+,"))?;
-    let line = Item::separator(app)?;
-    Menu::with_items(
-        app,
-        &[
-            &Submenu::with_items(
-                app,
-                "Textio",
-                true,
-                &[
-                    &Item::about(app, None, None)?,
-                    &line,
-                    &settings,
-                    &line,
-                    &Item::hide(app, None)?,
-                    &Item::hide_others(app, None)?,
-                    &Item::show_all(app, None)?,
-                    &line,
-                    &quit,
-                ],
-            )?,
-            &Submenu::with_items(
-                app,
-                "Edit",
-                true,
-                &[
-                    &Item::undo(app, None)?,
-                    &Item::redo(app, None)?,
-                    &line,
-                    &Item::cut(app, None)?,
-                    &Item::copy(app, None)?,
-                    &Item::paste(app, None)?,
-                    &Item::select_all(app, None)?,
-                ],
-            )?,
-            &Submenu::with_items(
-                app,
-                "Window",
-                true,
-                &[
-                    &Item::minimize(app, None)?,
-                    &Item::maximize(app, None)?,
-                    &Item::fullscreen(app, None)?,
-                    &line,
-                    &Item::close_window(app, None)?,
-                ],
-            )?,
-        ],
-    )
 }
 
 /// Run from a terminal, the app inside Textio.app hands the request to macOS
@@ -297,19 +269,7 @@ pub fn run(started: Instant) {
     #[cfg(target_os = "macos")]
     let builder = builder
         .enable_macos_default_menu(false)
-        .menu(mac_menu)
-        .on_menu_event(|app, event| {
-            use tauri::{Emitter, Manager};
-            if event.id() == "quit" {
-                for window in app.webview_windows().values() {
-                    let _ = window.close();
-                }
-            } else if event.id() == "settings" {
-                if let Some(window) = front_window(app) {
-                    let _ = app.emit_to(window.label(), "open-settings", ());
-                }
-            }
-        });
+        .on_menu_event(|app, event| menu::selected(app, event.id().as_ref()));
     builder
         .setup(move |app| {
             let restore = open.is_none() && !await_open;
