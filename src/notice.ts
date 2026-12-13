@@ -12,8 +12,15 @@ export function notice(text: string, action?: { label: string; run: () => void }
   if (action) {
     const button = document.createElement('button');
     button.textContent = action.label;
+    // Keep pointer clicks from blurring the document or an open dialog.
+    button.onmousedown = (e) => e.preventDefault();
     button.onclick = () => {
       dismiss();
+      // Keyboard activation removes the focused button.
+      if (document.activeElement === document.body && !document.querySelector('body > [role="dialog"]')) {
+        const target = document.body.classList.contains('viewing') ? '#preview' : '#editor .cm-content';
+        document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+      }
       action.run();
     };
     box.append(button);

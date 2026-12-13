@@ -23,7 +23,7 @@ const type = (text: string) => {
   input.value = text;
   input.dispatchEvent(new Event('input'));
 };
-const key = (name: string) => document.querySelector('.font-picker')!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+const key = (name: string) => document.querySelector('.font-picker [role=combobox]')!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
 const open = async (value = '', onPick = vi.fn()) => {
   pickFont({ title: 'Editor font', value, onPick });
   await Promise.resolve();
@@ -51,9 +51,9 @@ test('only the rows on screen, and a few around them, are asked for', () => {
 test('a list of 1,000 fonts draws a screenful of rows, each in its own typeface', async () => {
   await open();
   expect(options().length).toBeLessThan(20);
-  expect(options()[0]!.textContent).toBe('System font');
+  expect(options()[0]!.textContent).toBe('System fontCurrent');
   expect(options()[1]!.textContent).toBe('Family 0000');
-  expect(options()[1]!.style.fontFamily).toContain('"Family 0000"');
+  expect(options()[1]!.querySelector<HTMLElement>('.font-name')!.style.fontFamily).toContain('"Family 0000"');
   // The whole list is still there to scroll through.
   expect(document.querySelector<HTMLElement>('.font-picker .rows > div')!.style.height).toBe(`${1003 * 32}px`);
 });
@@ -67,11 +67,23 @@ test('the fonts are read once per session, not once per picker', async () => {
 test('typing filters, and Enter picks the highlighted font', async () => {
   const onPick = await open();
   type('georg');
-  expect(options().map((o) => o.textContent)).toEqual(['Use “georg”not installed', 'Georgia']);
+  expect(options().map((o) => o.textContent)).toEqual(['Use “georg”Not installed', 'Georgia']);
   key('ArrowDown');
   key('Enter');
   expect(onPick).toHaveBeenCalledWith('Georgia');
   expect(document.querySelector('.font-picker')).toBeNull();
+});
+
+test.each(['Editor font', 'View font', 'Interface font'])('the %s picker keeps its dialog title while searching', async (title) => {
+  pickFont({ title, value: '', onPick: vi.fn() });
+  await Promise.resolve();
+  const dialog = document.querySelector('.font-picker[role=dialog]')!;
+  const heading = dialog.querySelector('h2')!;
+  expect(dialog.getAttribute('aria-labelledby')).toBe(heading.id);
+  expect(document.activeElement?.getAttribute('role')).toBe('combobox');
+  type('georgia');
+  expect(heading.textContent).toBe(title);
+  expect(options().map((option) => option.textContent)).toEqual(['Georgia']);
 });
 
 test('a name that is not in the list can be used, with a warning unless the system knows it', async () => {
@@ -79,7 +91,7 @@ test('a name that is not in the list can be used, with a warning unless the syst
   type('Hidden Font');
   expect(options()[0]!.textContent).toBe('Use “Hidden Font”');
   type('My Own Font');
-  expect(options()[0]!.textContent).toBe('Use “My Own Font”not installed');
+  expect(options()[0]!.textContent).toBe('Use “My Own Font”Not installed');
   key('Enter');
   expect(onPick).toHaveBeenCalledWith('My Own Font');
 });
@@ -87,16 +99,26 @@ test('a name that is not in the list can be used, with a warning unless the syst
 test('an exact name offers no extra row, the system font clears the choice, and Esc picks nothing', async () => {
   let onPick = await open('Georgia');
   type('GEORGIA');
-  expect(options().map((o) => o.textContent)).toEqual(['Georgia']);
+  expect(options().map((o) => o.textContent)).toEqual(['GeorgiaCurrent']);
   key('Escape');
   expect(onPick).not.toHaveBeenCalled();
   expect(document.querySelector('.font-picker')).toBeNull();
 
   onPick = await open('Georgia');
-  expect(options().some((o) => o.classList.contains('current') && o.textContent === 'Georgia')).toBe(true);
+  expect(options().some((o) => o.querySelector('.current') && o.textContent === 'GeorgiaCurrent')).toBe(true);
   type('');
   document.querySelector<HTMLElement>('.font-picker .rows')!.scrollTop = 0;
   document.querySelector('.font-picker .rows')!.dispatchEvent(new Event('scroll'));
   options()[0]!.click();
   expect(onPick).toHaveBeenCalledWith('');
+});
+
+test('keyboard selection stays in the virtual window and is announced by the search field', async () => {
+  await open();
+  for (let i = 0; i < 80; i++) key('ArrowDown');
+  const search = document.querySelector('[role=combobox]')!;
+  const option = document.getElementById(search.getAttribute('aria-activedescendant')!)!;
+  expect(option.textContent).toBe('Family 0079');
+  expect(option.getAttribute('aria-selected')).toBe('true');
+  expect(options().length).toBeLessThan(20);
 });

@@ -1,8 +1,9 @@
 import type { Action } from './actions';
+import { el, restoreFocus } from './dom';
 import { keyLabel } from './keys';
 import './palette.css';
 
-let box: HTMLElement | undefined;
+let box: { root: HTMLElement; before: HTMLElement | null } | undefined;
 
 /** Actions whose title contains every word of the query, best match first. */
 export function search(actions: Action[], query: string): Action[] {
@@ -19,61 +20,66 @@ export function closePalette(): void {
   // Removing the box blurs its input, which calls this again.
   const el = box;
   box = undefined;
-  el?.remove();
+  el?.root.remove();
 }
 
 /** Opens the command palette over the window, or closes it when it is open. */
 export function togglePalette(actions: Action[]): void {
-  if (box) return closePalette();
+  if (box) {
+    const before = box.before;
+    closePalette();
+    return restoreFocus(before);
+  }
   const before = document.activeElement as HTMLElement | null;
-  const el = (box = document.createElement('div'));
-  el.className = 'palette';
-  el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-label', 'Command palette');
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.placeholder = 'Type a command';
-  input.spellcheck = false;
-  input.setAttribute('role', 'combobox');
+  const input = el('input', { type: 'text', placeholder: 'Search commands', spellcheck: false, role: 'combobox',
+    ariaLabel: 'Search commands', ariaExpanded: 'true' });
   input.setAttribute('aria-controls', 'palette-list');
-  input.setAttribute('aria-expanded', 'true');
-  const list = document.createElement('ul');
-  list.id = 'palette-list';
-  list.setAttribute('role', 'listbox');
-  el.append(input, list);
+  const list = el('ul', { id: 'palette-list', role: 'listbox', ariaLabel: 'Commands' });
+  const empty = el('p', { className: 'empty', role: 'status' }, 'No matching commands');
+  const root = el('div', { className: 'palette', role: 'dialog', ariaLabel: 'Command palette' }, input, list, empty);
+  box = { root, before };
 
   let shown: Action[] = [];
   let selected = 0;
 
-  const select = (index: number) => {
-    selected = shown.length ? (index + shown.length) % shown.length : 0;
-    Array.from(list.children).forEach((row, i) => row.setAttribute('aria-selected', String(i === selected)));
-    list.children[selected]?.scrollIntoView({ block: 'nearest' });
+  const select = (index: number, scroll = true) => {
+    if (!shown.length) {
+      input.removeAttribute('aria-activedescendant');
+      return;
+    }
+    list.children[selected]?.setAttribute('aria-selected', 'false');
+    selected = (index + shown.length) % shown.length;
+    const active = list.children[selected]!;
+    active.setAttribute('aria-selected', 'true');
+    input.setAttribute('aria-activedescendant', active.id);
+    if (scroll) active.scrollIntoView({ block: 'nearest' });
   };
   const fill = () => {
     shown = search(actions, input.value);
     list.replaceChildren(
       ...shown.map((action, i) => {
-        const row = document.createElement('li');
-        row.setAttribute('role', 'option');
-        row.append(action.title);
-        if (action.keys?.[0]) row.appendChild(document.createElement('kbd')).textContent = keyLabel(action.keys[0]);
-        row.onmousemove = () => select(i);
+        const row = el('li', { id: `palette-option-${i}`, role: 'option', ariaSelected: 'false' },
+          el('span', { className: 'command-title' }, action.title));
+        if (action.keys?.[0]) row.append(el('kbd', {}, keyLabel(action.keys[0])));
+        row.onmousemove = () => select(i, false);
         row.onclick = () => run(action);
         return row;
       }),
     );
-    if (!shown.length) list.appendChild(document.createElement('li')).textContent = 'No matching commands';
+    list.hidden = !shown.length;
+    empty.hidden = shown.length > 0;
+    list.scrollTop = 0;
     select(0);
   };
   const run = (action: Action | undefined) => {
     closePalette();
-    before?.focus();
+    restoreFocus(before);
     void action?.run();
   };
 
   input.oninput = fill;
-  el.onkeydown = (e) => {
+  root.onkeydown = (e) => {
+    if (e.isComposing) return;
     if (e.key === 'ArrowDown') select(selected + 1);
     else if (e.key === 'ArrowUp') select(selected - 1);
     else if (e.key === 'Enter') run(shown[selected]);
@@ -86,7 +92,7 @@ export function togglePalette(actions: Action[]): void {
   list.onmousedown = (e) => e.preventDefault();
   input.onblur = closePalette;
 
-  document.body.append(el);
+  document.body.append(root);
   fill();
   input.focus();
 }

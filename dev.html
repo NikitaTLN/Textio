@@ -12,6 +12,7 @@
       // Runs the frontend in a plain browser with a fake Rust side, for looking at the UI.
       import paper from '/src/themes/paper.json';
       import ink from '/src/themes/ink.json';
+      import { builtinThemes } from '/src/theme.ts';
       const q = new URLSearchParams(location.search);
       const file = q.get('file');
       window.__TEXTIO__ = {
@@ -108,15 +109,14 @@
             await new Promise((resolve) => setTimeout(resolve, 300));
             return [...real, ...made].map(([family, monospace]) => ({ family, monospace }));
           }
-          // Themes: the four built-in ones plus whatever this page saved.
-          const builtin = ['paper', 'ink', 'sepia', 'contrast'];
+          // Built-in themes plus whatever this page saved.
           const theme = async (id) => window.custom[id] ?? (await fetch(`/src/themes/${id}.json`)).json();
           if (cmd === 'load_theme') return theme(args.id);
           if (cmd === 'save_theme') window.custom[args.theme.id] = args.theme;
           if (cmd === 'delete_theme') delete window.custom[args.id];
           if (cmd === 'list_themes') {
-            const ids = [...builtin, ...Object.keys(window.custom).sort()];
-            return Promise.all(ids.map(async (id) => ({ id, builtin: builtin.includes(id), theme: await theme(id) })));
+            const ids = [...builtinThemes, ...Object.keys(window.custom).sort()];
+            return Promise.all(ids.map(async (id) => ({ id, builtin: builtinThemes.includes(id), theme: await theme(id) })));
           }
           return null;
         },

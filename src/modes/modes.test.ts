@@ -1,6 +1,7 @@
 import { ensureSyntaxTree, language as languageFacet } from '@codemirror/language';
 import { EditorState, type Extension } from '@codemirror/state';
 import { highlightTree, tagHighlighter, tags as t } from '@lezer/highlight';
+import { GFM, parser } from '@lezer/markdown';
 import { expect, test } from 'vitest';
 import { formats } from '../formats/registry';
 import { markupComment } from '../syntax';
@@ -42,6 +43,44 @@ test('Markdown markup is highlighted', async () => {
   expect(found.quote?.join('')).toContain('quoted');
   expect(found.marker).toContain('-');
   expect(found['markup-comment']).toEqual(['<!-- note -->']);
+});
+
+test('long runs of prose preserve the Markdown and GFM inline syntax tree', async () => {
+  const mode = (await formats[0]!.mode!()).default;
+  const prose = 'At 12:20 the ferry arrived!\n'.repeat(50);
+  const markup = [
+    '*emphasis\nacross lines* and **strong**',
+    '_underline_',
+    'user@example.org',
+    'mailto:user@example.org',
+    'xmpp:user@example.org/chat',
+    'www.example.org',
+    'http://example.org',
+    'https://example.org',
+    '<custom:address>',
+    '~~old~~',
+    '`code`',
+    'a break    \nhere',
+    'a break\\\nhere',
+    '[link](page)',
+    '![alt](pic.png)',
+    '[caption][ref]',
+    'escape \\! and \\:',
+    '&amp;',
+    '<em>HTML</em>',
+    'A long line! '.repeat(100) + '**end**',
+  ];
+  const doc = '[ref]: /page\n\n' + prose + markup.join('\n' + prose);
+  const state = EditorState.create({ doc, extensions: mode });
+  const actual = ensureSyntaxTree(state, doc.length, 5000)!;
+  const expected = parser.configure(GFM).parse(doc);
+  const spans = (tree: typeof expected) => {
+    const nodes: string[] = [];
+    tree.iterate({ enter({ name, from, to }) { nodes.push(`${name}:${from}-${to}`); } });
+    return nodes;
+  };
+  expect(actual.toString()).toBe(expected.toString());
+  expect(spans(actual)).toEqual(spans(expected));
 });
 
 test('a fenced block is highlighted by its language, which loads on first use', async () => {

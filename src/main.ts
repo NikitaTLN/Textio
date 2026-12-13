@@ -41,15 +41,8 @@ for (const slot of slots) {
 const theme = () => pickTheme(settings().mode, themes, systemDark.matches);
 applyTheme(theme());
 
-const editorOptions = (): EditorOptions => settings();
-const editor = createEditor(document.getElementById('editor')!, editorOptions());
-let autosaveTimer: number | undefined;
-editor.onUpdate((update) => {
-  if (!update.docChanged) return;
-  markChanged();
-  clearTimeout(autosaveTimer);
-  if (settings().autosave) autosaveTimer = window.setTimeout(autosave, settings().autosaveDelay * 1000);
-});
+let editorOptions: EditorOptions = settings();
+const editor = createEditor(document.getElementById('editor')!, editorOptions);
 
 const formatOf = (path: string | null) => formatFor(path, settings().defaultFormat);
 let format = formatOf(null);
@@ -65,16 +58,61 @@ let status: typeof import('./status') | undefined;
 let explorer: typeof import('./explorer') | undefined;
 const loadExplorer = async () => (explorer ??= await import('./explorer'));
 
-async function setFormat(next: Format): Promise<void> {
+let starting = true;
+let language: Format['mode'];
+const loadingLanguages = new Set<NonNullable<Format['mode']>>();
+async function applyLanguage(): Promise<void> {
+  const load = format.mode;
+  if (language === load) return;
+  if (!load || !editor.view.state.doc.length) {
+    if (language) {
+      language = undefined;
+      editor.setLanguage([]);
+    }
+    return;
+  }
+  if (loadingLanguages.has(load)) return;
+  loadingLanguages.add(load);
+  try {
+    const { default: mode } = await load();
+    if (format.mode !== load) return;
+    language = load;
+    editor.setLanguage(mode);
+  } finally {
+    loadingLanguages.delete(load);
+  }
+}
+
+let autosaveTimer: number | undefined;
+editor.onUpdate((update) => {
+  if (!update.docChanged) return;
+  if (!starting && !update.startState.doc.length && format.mode && update.state.doc.length) void applyLanguage();
+  markChanged();
+  clearTimeout(autosaveTimer);
+  if (settings().autosave) autosaveTimer = window.setTimeout(autosave, settings().autosaveDelay * 1000);
+});
+
+function setFormat(next: Format): void {
   format = next;
   void preview?.refreshView();
   status?.refreshStatus();
-  const mode = next.mode ? (await next.mode()).default : [];
-  if (format === next) editor.setLanguage(mode);
+  if (!starting) void applyLanguage();
 }
 
+let loadingView = false;
+
 async function toggleView(): Promise<void> {
-  await (preview ??= await import('./preview')).toggleView(source);
+  closePanels();
+  if (!preview) {
+    loadingView = !loadingView;
+    if (!loadingView) return editor.view.focus();
+    const { doc } = editor.view.state;
+    preview = await import('./preview');
+    if (!loadingView) return;
+    loadingView = false;
+    if (doc !== editor.view.state.doc) return;
+  }
+  await preview.toggleView(source);
 }
 
 async function setView(on: boolean): Promise<void> {
@@ -106,15 +144,47 @@ modeButton.innerHTML =
   '<svg class="to-edit" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>';
 modeButton.hidden = !settings().modeButton;
 modeButton.onclick = () => void toggleView();
+// The button sits outside both scrollers. Let the wheel keep working after
+// a click without intercepting pinch-to-zoom or browser zoom shortcuts.
+modeButton.addEventListener('wheel', (event) => {
+  if (event.ctrlKey || event.metaKey) return;
+  const pane = document.querySelector<HTMLElement>('body.viewing > #preview') ?? editor.view.scrollDOM;
+  const line = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? parseFloat(getComputedStyle(pane).lineHeight) : 1;
+  const page = event.deltaMode === WheelEvent.DOM_DELTA_PAGE;
+  pane.scrollBy({
+    left: event.deltaX * (page ? pane.clientWidth : line),
+    top: event.deltaY * (page ? pane.clientHeight : line),
+    behavior: 'instant',
+  });
+}, { passive: true });
 document.body.append(modeButton);
+
+// WebKit can leave the gutter empty until a page overflows. Measure the
+// system scrollbar independently so the button stays put in both modes.
+if (typeof ResizeObserver !== 'undefined') {
+  const bar = document.createElement('span');
+  bar.id = 'scrollbar';
+  document.body.append(bar);
+  new ResizeObserver(() => {
+    const width = bar.offsetWidth - bar.clientWidth;
+    document.body.style.setProperty('--scrollbar', width ? `${width}px` : '');
+  }).observe(bar);
+}
 
 async function showStatus(): Promise<void> {
   (status ??= await import('./status')).setStatus(source, settings().statusLine);
 }
 
 async function find(replace: boolean): Promise<void> {
-  if (preview?.viewing()) await toggleView();
-  (await import('./find')).find(editor, replace);
+  closePanels();
+  loadingView = false;
+  if (preview?.viewing()) void preview.toggleView(source);
+  const target = replace ? 'replace' : 'find';
+  pending = target;
+  const search = await import('./find');
+  if (pending !== target) return;
+  pending = undefined;
+  search.find(editor, replace);
 }
 
 /** Turns focus mode and typewriter scrolling on or off, as the settings say. */
@@ -179,18 +249,48 @@ const actions = (): Action[] => [
   ...(recentFiles().length ? [{ title: 'Clear Recent Files', run: clearRecent }] : []),
 ];
 
+// A later command can supersede a dialog while its module is loading.
+let pending: 'settings' | 'themes' | 'palette' | 'find' | 'replace' | undefined;
+let settingsPanel: typeof import('./settings-panel') | undefined;
+let themeEditor: typeof import('./theme-editor') | undefined;
+let commandPalette: typeof import('./palette') | undefined;
+
+function closePanels(): void {
+  pending = undefined;
+  commandPalette?.closePalette();
+  settingsPanel?.closeSettings();
+  themeEditor?.closeThemes();
+}
+
 async function palette(): Promise<void> {
-  (await import('./palette')).togglePalette(actions());
+  pending = pending === 'palette' ? undefined : 'palette';
+  commandPalette ??= await import('./palette');
+  if (pending !== 'palette') return;
+  pending = undefined;
+  commandPalette.togglePalette(actions());
 }
 
 async function openSettings(): Promise<void> {
   themeEditor?.closeThemes();
-  (settingsPanel ??= await import('./settings-panel')).toggleSettings({
+  pending = pending === 'settings' ? undefined : 'settings';
+  settingsPanel ??= await import('./settings-panel');
+  if (pending !== 'settings') return;
+  pending = undefined;
+  settingsPanel.toggleSettings({
     actions,
     openThemes,
     recentCount: () => recentFiles().length,
     clearRecent,
   });
+}
+
+async function openThemes(): Promise<void> {
+  settingsPanel?.closeSettings();
+  pending = pending === 'themes' ? undefined : 'themes';
+  themeEditor ??= await import('./theme-editor');
+  if (pending !== 'themes') return;
+  pending = undefined;
+  void themeEditor.toggleThemes(previewTheme);
 }
 
 // Capture, so these win over the editor's own bindings for the same keys.
@@ -217,33 +317,33 @@ function applyMode(): void {
   void invoke('set_background', { color: background });
 }
 
+const themeLoads = { light: 0, dark: 0 };
+
 /** Loads the theme a slot points at, after the choice or the theme's file changed. */
 async function loadTheme(slot: (typeof slots)[number]): Promise<void> {
+  const turn = ++themeLoads[slot];
   const id = settings()[`${slot}Theme`];
   try {
     const loaded = await invoke<unknown>('load_theme', { id });
+    if (turn !== themeLoads[slot]) return;
     const problem = validateTheme(loaded);
     if (problem) throw problem;
     themes = { ...themes, [slot]: loaded as Theme };
     applyMode();
   } catch (problem) {
+    if (turn !== themeLoads[slot]) return;
     notice(`The theme "${id}" can't be used: ${problem}.`);
   }
 }
 
 /** Shows a theme that is being edited, if this window uses it. */
 function previewTheme(edited: Theme): void {
-  for (const slot of slots) if (settings()[`${slot}Theme`] === edited.id) themes = { ...themes, [slot]: edited };
+  for (const slot of slots) {
+    if (settings()[`${slot}Theme`] !== edited.id) continue;
+    themeLoads[slot]++;
+    themes = { ...themes, [slot]: edited };
+  }
   applyMode();
-}
-
-// Only one panel is open at a time.
-let settingsPanel: typeof import('./settings-panel') | undefined;
-let themeEditor: typeof import('./theme-editor') | undefined;
-
-async function openThemes(): Promise<void> {
-  settingsPanel?.closeSettings();
-  void (themeEditor ??= await import('./theme-editor')).toggleThemes(previewTheme);
 }
 
 const editorKeys: ReadonlySet<string> = new Set(['wordWrap', 'lineNumbers', 'highlightLine', 'tabSize', 'indentWithTabs', 'spellCheck']);
@@ -260,8 +360,12 @@ onSettingChange((key) => {
   else if (key === 'explorerHidden' || key === 'explorerFilter') void explorer?.refreshExplorer();
   else if (key === 'modeButton') modeButton.hidden = !settings().modeButton;
   else if (key === 'math' || key === 'showFrontMatter') void preview?.refreshView(true);
-  else if (key === 'defaultFormat' && currentPath() === null) void setFormat(formatOf(null));
-  else if (editorKeys.has(key)) editor.setOptions(editorOptions());
+  else if (key === 'defaultFormat' && currentPath() === null) setFormat(formatOf(null));
+  else if (editorKeys.has(key) && editorOptions !== settings()) {
+    // A settings reset can change several editor options at once.
+    editorOptions = settings();
+    editor.setOptions(editorOptions);
+  }
 });
 
 systemDark.addEventListener('change', applyMode);
@@ -286,34 +390,44 @@ void getCurrentWebview().onDragDropEvent((event) => {
 
 const session = boot.session as (NonNullable<Parameters<typeof initFiles>[2]> & { lastFile?: unknown; cursor?: unknown }) | null;
 initFiles(editor, (path, saved) => {
-  void setFormat(formatOf(path));
+  setFormat(formatOf(path));
   explorer?.documentUpdated(path, saved);
 }, session);
-if (boot.open) {
-  await openRequest(boot.open);
-} else if (boot.restore && typeof session?.lastFile === 'string') {
-  await openFile(session.lastFile, { cursor: typeof session.cursor === 'number' ? session.cursor : 0, quiet: true });
+
+// The bundled preview imports shared code from this entry. Let the module
+// finish evaluating while --view waits for that import.
+void start();
+
+async function start(): Promise<void> {
+  if (boot.open) {
+    await openRequest(boot.open);
+  } else if (boot.restore && typeof session?.lastFile === 'string') {
+    await openFile(session.lastFile, { cursor: typeof session.cursor === 'number' ? session.cursor : 0, quiet: true });
+  }
+
+  // Apply highlighting to the document that finished opening, if it has text.
+  starting = false;
+  void applyLanguage();
+  if (!preview?.viewing()) editor.view.focus();
+  if (boot.notices.length) notice(boot.notices.join(' '));
+  if (settings().vimKeys) void applyVim();
+  if (settings().focusMode || settings().typewriter) void applyWriting();
+  if (settings().statusLine) void showStatus();
+
+  if (boot.measure) {
+    // A task queued from a frame callback runs right after that frame is painted,
+    // so by then the editor is on screen and takes input.
+    requestAnimationFrame(() => setTimeout(() => void invoke('startup_done')));
+  }
+
+  // What the Rust side sends this window: settings another window saved, the
+  // Settings item of the macOS menu, and files the OS hands to the running app.
+  // For those, listen first, then take what came before.
+  void getCurrentWindow().listen('settings-saved', (event) => adoptSettings(event.payload));
+  void getCurrentWindow().listen('open-settings', openSettings);
+  void getCurrentWindow().listen('theme-saved', (event) => {
+    for (const slot of slots) if (settings()[`${slot}Theme`] === event.payload) void loadTheme(slot);
+  });
+  await getCurrentWindow().listen('open-request', openPending);
+  void openPending();
 }
-
-editor.view.focus();
-if (boot.notices.length) notice(boot.notices.join(' '));
-if (settings().vimKeys) void applyVim();
-if (settings().focusMode || settings().typewriter) void applyWriting();
-if (settings().statusLine) void showStatus();
-
-if (boot.measure) {
-  // A task queued from a frame callback runs right after that frame is painted,
-  // so by then the editor is on screen and takes input.
-  requestAnimationFrame(() => setTimeout(() => void invoke('startup_done')));
-}
-
-// What the Rust side sends this window: settings another window saved, the
-// Settings item of the macOS menu, and files the OS hands to the running app.
-// For those, listen first, then take what came before.
-void getCurrentWindow().listen('settings-saved', (event) => adoptSettings(event.payload));
-void getCurrentWindow().listen('open-settings', openSettings);
-void getCurrentWindow().listen('theme-saved', (event) => {
-  for (const slot of slots) if (settings()[`${slot}Theme`] === event.payload) void loadTheme(slot);
-});
-await getCurrentWindow().listen('open-request', openPending);
-void openPending();

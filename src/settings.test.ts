@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import v0 from './fixtures/settings-v0.json';
+import v1 from './fixtures/settings-v1.json';
 import {
   VERSION,
   adoptSettings,
@@ -10,7 +11,9 @@ import {
   onSettingChange,
   resetSettings,
   setSetting,
+  setSettings,
   settings,
+  valid,
 } from './settings';
 
 const page = () => {
@@ -50,9 +53,9 @@ test('an unknown key is ignored with a warning', () => {
   expect(warn).toHaveBeenCalledWith(expect.stringContaining('telemetry'));
 });
 
-test('a version 0 file is migrated to version 1', () => {
+test('a version 0 file picks up the new font keys and fluid widths', () => {
   expect(migrate(v0)).toEqual({
-    version: 1,
+    version: VERSION,
     mode: 'dark',
     editorFont: 'JetBrains Mono',
     editorFontSize: 18,
@@ -69,6 +72,64 @@ test('a version 0 file is migrated to version 1', () => {
     wordWrap: false,
   });
   expect(warn).not.toHaveBeenCalled();
+  expect(loadSettings({ ...v0, columnWidth: 72, previewWidth: 80 })).toMatchObject({
+    columnWidth: 0, previewWidth: 80, editorFontSize: 18,
+  });
+});
+
+test('each old default width becomes fluid, preserving custom widths and zero insets', () => {
+  expect(loadSettings(v1)).toEqual({ ...defaults, ...v1, version: VERSION, columnWidth: 0, previewWidth: 0 });
+  expect(loadSettings({ ...v1, columnWidth: 68 })).toMatchObject({ columnWidth: 68, previewWidth: 0 });
+  expect(loadSettings({ ...v1, previewWidth: 72 })).toMatchObject({ columnWidth: 0, previewWidth: 72 });
+  expect(loadSettings({ ...v1, columnWidth: 90, previewWidth: 96 })).toMatchObject({ columnWidth: 90, previewWidth: 96 });
+});
+
+test.each([[80, 0], [0, 80]])('default width migration preserves saved %ipx side and %ipx top padding', (paddingX, paddingY) => {
+  expect(loadSettings({ ...v1, paddingX, paddingY })).toMatchObject({ columnWidth: 0, previewWidth: 0, paddingX, paddingY });
+});
+
+test.each(['columnWidth', 'previewWidth'] as const)('%s accepts full width or a limit from 20 to 400', (key) => {
+  expect(defaults[key]).toBe(0);
+  for (const width of [0, 20, 72, 400]) expect(valid[key](width)).toBe(true);
+  for (const width of [-1, 1, 19, 401, NaN, '0', false, null]) expect(valid[key](width)).toBe(false);
+});
+
+test('line number gap defaults to 12 and accepts only whole pixels from 0 to 64', () => {
+  expect(loadSettings(v1).lineNumberGap).toBe(12);
+  for (const gap of [0, 1, 23, 64]) expect(valid.lineNumberGap(gap)).toBe(true);
+  for (const gap of [-1, 0.5, 65, '1', null]) expect(valid.lineNumberGap(gap)).toBe(false);
+});
+
+test('line number gap applies live, persists with numbers hidden and resets independently', () => {
+  const style = page();
+  const save = vi.fn();
+  initSettings({ version: VERSION, paddingX: 80, paddingY: 0 }, save);
+  setSetting('lineNumberGap', 0);
+  expect(style.setProperty).toHaveBeenCalledWith('--line-number-gap', '0px');
+  expect(loadSettings(save.mock.calls[0]![0])).toMatchObject({ lineNumbers: false, lineNumberGap: 0 });
+  adoptSettings({ ...settings(), lineNumberGap: 64 });
+  expect(style.setProperty).toHaveBeenCalledWith('--line-number-gap', '64px');
+  expect(save).toHaveBeenCalledTimes(1);
+  resetSettings(['lineNumberGap']);
+  expect(settings()).toMatchObject({ lineNumberGap: 12, paddingX: 80, paddingY: 0 });
+  vi.unstubAllGlobals();
+});
+
+test('explicit widths survive saving and reloading after migration, and reset independently', () => {
+  const style = page();
+  const save = vi.fn();
+  initSettings(v1, save);
+  expect(style.setProperty).toHaveBeenCalledWith('--column-width', 'none');
+  expect(style.setProperty).toHaveBeenCalledWith('--preview-width', 'none');
+  setSettings({ columnWidth: 72, previewWidth: 68 });
+  expect(style.setProperty).toHaveBeenCalledWith('--column-width', '72ch');
+  expect(style.setProperty).toHaveBeenCalledWith('--preview-width', '68ch');
+  expect(loadSettings(save.mock.calls[0]![0])).toMatchObject({ version: VERSION, columnWidth: 72, previewWidth: 68 });
+  resetSettings(['columnWidth']);
+  expect(settings()).toMatchObject({ columnWidth: 0, previewWidth: 68 });
+  resetSettings(['previewWidth']);
+  expect(settings()).toMatchObject({ columnWidth: 0, previewWidth: 0, paddingX: 0, paddingY: 0 });
+  vi.unstubAllGlobals();
 });
 
 test('a current file is not touched by the migration, and a nonsense version counts as 0', () => {
@@ -117,15 +178,13 @@ test('padding and smooth motion reach the page as CSS variables', () => {
   const style = page();
   initSettings(null, vi.fn());
   expect(style.setProperty).toHaveBeenCalledWith('--pad-x', '24px');
-  expect(style.setProperty).toHaveBeenCalledWith('--pad-y', '80px');
-  expect(style.setProperty).toHaveBeenCalledWith('--cursor-move', '90ms');
+  expect(style.setProperty).toHaveBeenCalledWith('--pad-y', '32px');
   expect(style.setProperty).toHaveBeenCalledWith('--cursor-blink', 'ease-in-out');
   expect(style.setProperty).toHaveBeenCalledWith('--scroll-behavior', 'smooth');
 
   initSettings({ version: 1, paddingX: 96, paddingY: 0, smoothCursor: false, smoothScrolling: false }, vi.fn());
   expect(style.setProperty).toHaveBeenCalledWith('--pad-x', '96px');
   expect(style.setProperty).toHaveBeenCalledWith('--pad-y', '0px');
-  expect(style.setProperty).toHaveBeenCalledWith('--cursor-move', '0ms');
   expect(style.setProperty).toHaveBeenCalledWith('--cursor-blink', 'steps(1)');
   expect(style.setProperty).toHaveBeenCalledWith('--scroll-behavior', 'auto');
   vi.unstubAllGlobals();

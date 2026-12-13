@@ -11,110 +11,210 @@ body {
 }
 
 body {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   background: var(--background);
   color: var(--text);
   font: 13px/1.4 var(--ui-font);
+  --mode-space: 44px;
+  --inset: min(var(--pad-x), max(0px, 50vw - 96px));
 }
 
-#editor {
-  height: 100%;
+body:has(> #mode[hidden]) {
+  --mode-space: 0px;
 }
 
-.notice {
-  position: fixed;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
-  max-width: min(560px, calc(100% - 32px));
+body > #editor,
+body > #preview {
+  flex: 1;
+  min-height: 0;
+}
+
+/* CodeMirror draws the selection background on a separate layer. */
+body > #editor .cm-content::selection,
+body > #editor .cm-content ::selection {
+  color: var(--text);
+}
+
+/* Keep the scrollbar at the edge and count the button towards the inset. */
+body > #editor .cm-scroller,
+body > #preview {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  --left-inset: var(--scroll-start, var(--inset));
+  --right-inset: max(var(--inset), var(--mode-space));
+  padding-inline: var(--left-inset) var(--right-inset);
+  /* WebKit can reserve less than the scrollbar width on a short page. */
+  --available: calc(100vw - var(--scrollbar, 0px) - var(--left-inset) - var(--right-inset));
+  --scroll-gap: max(0px, 100% - var(--available));
+}
+
+body > #preview > div {
+  width: min(100%, var(--available));
+  position: relative;
+  right: calc(var(--scroll-gap) / 2);
+}
+
+/* Center the gutter and column independently of overflowing lines. When
+   --column-width is none the implicit columns fill the scroller instead. */
+body > #editor .cm-scroller {
+  display: grid !important;
+  grid-template-rows: 100%;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, var(--column-width)) minmax(2px, 1fr) var(--scroll-gap);
+  grid-auto-columns: 0 max-content minmax(0, 1fr) 2px var(--scroll-gap);
+}
+
+/* Keep the last two tracks for the caret and any missing scrollbar gutter. */
+body > #editor .cm-scroller::after {
+  content: '';
+  grid-area: 1 / 5;
+  pointer-events: none;
+}
+
+body > .notice {
+  order: 1;
+  flex: none;
+  align-self: center;
   display: flex;
-  gap: 12px;
   align-items: baseline;
-  padding: 6px 12px;
+  gap: 12px;
+  max-width: min(560px, calc(100% - 24px));
+  max-height: 30vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+  padding: 8px 12px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 12px;
   background: var(--surface);
-  color: var(--text-muted);
+  color: var(--text);
 }
 
-.notice button {
-  padding: 0;
+body > .notice button {
+  flex: none;
+  padding: 4px 8px;
   border: 0;
+  border-radius: 6px;
   background: none;
   color: var(--accent);
   font: inherit;
+  font-weight: 500;
   cursor: pointer;
 }
 
-/* The OS setting for less motion wins over the app's own. */
-@media (prefers-reduced-motion: reduce) {
-  html {
-    --cursor-move: 0ms !important;
-    --cursor-blink: steps(1) !important;
-    --scroll-behavior: auto !important;
-  }
+body > .notice button:hover {
+  background: var(--background);
 }
 
-#mode {
+body > #mode {
   position: fixed;
-  top: 10px;
-  right: 20px;
+  top: 11px;
+  right: max(18px, calc(var(--scrollbar, 0px) + 4px));
   z-index: 5;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: none;
   color: var(--text-muted);
-  opacity: 0.7;
   cursor: pointer;
-  transition:
-    opacity 0.12s,
-    background 0.12s;
+  transition: color 120ms ease-out;
 }
 
-#mode[hidden] {
+/* Mask only the corner as long lines pass behind the button. */
+body > #mode::before {
+  content: '';
+  position: absolute;
+  inset: -11px 0 -4px;
+  z-index: -1;
+  background: var(--background);
+  pointer-events: none;
+}
+
+body > #mode[hidden] {
   display: none;
 }
 
-#mode:hover,
-#mode:focus-visible {
-  outline: none;
-  background: var(--surface);
-  color: var(--text);
-  opacity: 1;
+body > #scrollbar {
+  position: fixed;
+  width: 64px;
+  height: 0;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  visibility: hidden;
 }
 
-#mode svg {
-  width: 19px;
-  height: 19px;
+body:not(.viewing) > #editor:has(> .cm-editor > .cm-panels-top) ~ #mode {
+  display: none;
+}
+
+body > #mode:hover,
+body > #mode:focus-visible {
+  color: var(--text);
+}
+
+body > #mode:hover svg,
+body > #mode:focus-visible svg {
+  background: var(--surface);
+}
+
+body > #mode:focus-visible,
+body > .notice button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+body > #mode:focus-visible {
+  outline-offset: -2px;
+}
+
+body > #mode svg {
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  border-radius: inherit;
+  transition: background-color 120ms ease-out;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 /* The eye leads to the view, the brackets back to the text. */
-body.viewing #mode .to-view,
-body:not(.viewing) #mode .to-edit {
+body.viewing > #mode .to-view,
+body:not(.viewing) > #mode .to-edit {
   display: none;
 }
 
-#status {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  padding: 5px 12px;
-  background: var(--background);
+body > #status {
+  order: 2;
+  flex: none;
+  padding: 8px 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text-muted);
   font-size: 12px;
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: pre;
-  opacity: 0.75;
+}
+
+/* The OS setting for less motion wins over the app's own. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    --cursor-blink: steps(1) !important;
+    --scroll-behavior: auto !important;
+  }
+
+  body > #mode,
+  body > #mode svg,
+  body > #editor .cm-line {
+    transition: none;
+  }
 }

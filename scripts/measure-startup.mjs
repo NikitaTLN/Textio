@@ -18,8 +18,8 @@ if (!existsSync(binary)) {
   process.exit(1);
 }
 
-// A clean config folder, so every run starts the same way and the user's own
-// settings and last file are left alone.
+// Start with an empty config folder. Warm runs can restore geometry saved
+// during the cold run, and all runs stay separate from the user's settings.
 const config = mkdtempSync(join(tmpdir(), 'textio-measure-'));
 const env = { ...process.env, TEXTIO_CONFIG_DIR: config };
 

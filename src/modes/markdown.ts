@@ -23,10 +23,31 @@ const frontMatter: MarkdownConfig = {
   ],
 };
 
+// Lezer parses a whole paragraph on every edit. For long stretches of prose
+// without inline markup, avoid trying every inline rule on every character.
+// Resume at the start of the line, so [ also catches images, @ catches
+// mailto: and xmpp: addresses, and :// catches both HTTP schemes.
+const inlineMarker = /[\\&`<*_~[\]@]|www\.|:\/\/|  \n/g;
+const prose: MarkdownConfig = {
+  parseInline: [{
+    name: 'Prose',
+    before: 'Escape',
+    parse(cx, _next, pos) {
+      if (cx.text.length < 1024 || (pos !== cx.offset && cx.char(pos - 1) !== 10)) return -1;
+      inlineMarker.lastIndex = pos - cx.offset;
+      const marker = inlineMarker.exec(cx.text);
+      if (!marker) return cx.end;
+      const end = cx.offset + cx.text.lastIndexOf('\n', marker.index) + 1;
+      return end > pos ? end : -1;
+    },
+  }],
+};
+
 // Built on @lezer/markdown directly. @codemirror/lang-markdown would also pull
 // in the HTML, CSS, and JavaScript modes for every Markdown file.
 const markdown = parser.configure([
   GFM,
+  prose,
   frontMatter,
   { props: [styleTags({ 'Comment CommentBlock': markupComment })] },
   parseCode({

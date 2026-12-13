@@ -1,0 +1,83 @@
+:where(body) > .panel {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--background) 72%, transparent);
+  color: var(--text);
+}
+
+:where(body) > .panel .sheet,
+:where(body) > .palette {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+}
+
+:where(body) > .panel :is(button, input, select),
+:where(body) > .palette input {
+  color: inherit;
+  font: inherit;
+}
+
+:where(body > .panel) .panel-control {
+  min-width: 0;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+}
+
+:where(body > .panel) button.panel-control:not(:disabled):hover,
+:where(body) > .panel .close:hover {
+  background: var(--selection);
+}
+
+:where(body > .panel) button.panel-control:disabled {
+  color: var(--text-muted);
+  background: transparent;
+}
+
+:where(body) > .panel :is(button, input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+:where(body) > .panel button.close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+:where(body) > .panel kbd,
+:where(body) > .palette kbd {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+  color: var(--text-muted);
+  font: 12px/20px var(--ui-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px), (max-height: 400px) {
+  :where(body) > .panel {
+    padding: 8px;
+  }
+}

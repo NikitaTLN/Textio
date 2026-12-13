@@ -23,7 +23,7 @@ export function buildHtml(page: { title: string; body: string; variables: string
 html { background: var(--background); }
 body { margin: 0; }
 ${css}
-#preview { height: auto; overflow: visible; }
+body > #preview { height: auto; overflow: visible; }
 </style>
 </head>
 <body class="viewing">
