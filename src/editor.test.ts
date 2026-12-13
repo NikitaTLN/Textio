@@ -69,8 +69,8 @@ test('blank margins start CodeMirror selections and leave scrollbars and gutters
   const down = (x: number, y: number, target: Element = scroll) => target.dispatchEvent(
     new MouseEvent('mousedown', { clientX: x, clientY: y, detail: 1, bubbles: true, cancelable: true }),
   );
-  expect(down(975, 75)).toBe(true);
-  expect(down(110, 536)).toBe(true);
+  expect(down(975, 75)).toBe(false);
+  expect(down(110, 536)).toBe(false);
   expect(down(110, 75, scroll.querySelector('.cm-gutter')!)).toBe(true);
   expect(view.state.selection.main.head).toBe(0);
   expect(down(940, 75)).toBe(false);
@@ -79,6 +79,50 @@ test('blank margins start CodeMirror selections and leave scrollbars and gutters
   document.dispatchEvent(new MouseEvent('mousemove', { clientX: 42, clientY: 75, buttons: 1 }));
   document.dispatchEvent(new MouseEvent('mouseup'));
   expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe('Last');
+});
+
+test.each([0, 15])('scrollbar presses keep focus and selection without swallowing adjacent padding (gutter %i)', (gutter) => {
+  const { view } = editor;
+  editor.setDoc('First line of text');
+  view.focus();
+  view.dispatch({ selection: { anchor: 2, head: 11 } });
+  const scroll = view.scrollDOM;
+  Object.defineProperties(scroll, {
+    clientWidth: { value: 800 }, clientHeight: { value: 600 },
+    offsetWidth: { value: 800 + gutter }, offsetHeight: { value: 600 + gutter },
+    scrollWidth: { value: 1200 }, scrollHeight: { value: 900 },
+  });
+  const forward = vi.spyOn(view.contentDOM, 'dispatchEvent').mockReturnValue(true);
+  const press = (x: number, y: number) => scroll.dispatchEvent(
+    new MouseEvent('mousedown', { clientX: x, clientY: y, bubbles: true, cancelable: true }),
+  );
+  expect(press(795 + gutter, 100)).toBe(false);
+  expect(press(100, 595 + gutter)).toBe(false);
+  expect(forward).not.toHaveBeenCalled();
+  expect(view.state.selection.main).toMatchObject({ anchor: 2, head: 11 });
+  expect(view.hasFocus).toBe(true);
+  const field = view.dom.appendChild(document.createElement('input'));
+  field.focus();
+  expect(press(795 + gutter, 100)).toBe(false);
+  expect(document.activeElement).toBe(field);
+  expect(forward).not.toHaveBeenCalled();
+  press(gutter ? 799 : 780, 100);
+  press(100, gutter ? 599 : 580);
+  expect(forward).toHaveBeenCalledTimes(2);
+});
+
+test('padding at the window edges remains clickable without overflow', () => {
+  const { scrollDOM, contentDOM } = editor.view;
+  Object.defineProperties(scrollDOM, {
+    clientWidth: { value: 800 }, clientHeight: { value: 600 },
+    offsetWidth: { value: 800 }, offsetHeight: { value: 600 },
+    scrollWidth: { value: 800 }, scrollHeight: { value: 600 },
+  });
+  const forward = vi.spyOn(contentDOM, 'dispatchEvent').mockReturnValue(true);
+  for (const clientX of [2, 798]) {
+    scrollDOM.dispatchEvent(new MouseEvent('mousedown', { clientX, clientY: 598, bubbles: true }));
+  }
+  expect(forward).toHaveBeenCalledTimes(2);
 });
 
 test('a zoomed line step glides but a large jump within a short line snaps', async ({ onTestFinished }) => {

@@ -310,3 +310,51 @@ test('reflow keeps the visible text through clamping, then follows explicit scro
     vi.stubGlobal('ResizeObserver', undefined);
   }
 });
+
+test('late highlighting keeps the same line of code anchored when text above reflows', async ({ onTestFinished }) => {
+  let resize = () => {};
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  editor.setDoc('first\nsecond');
+  render.mockReturnValueOnce('<pre><code>first\nsecond</code></pre>');
+  await toggle();
+  const el = pane();
+  const code = el.querySelector('code')!;
+  const caret = document.createRange();
+  caret.setStart(code.firstChild!, 7);
+  let blockTop = 480;
+  caret.getBoundingClientRect = () => {
+    const secondLine = caret.startContainer === code.firstChild ? caret.startOffset >= 6 : caret.startContainer.textContent === 'second';
+    return new DOMRect(0, blockTop + (secondLine ? 20 : 0) - el.scrollTop, 1, 20);
+  };
+  document.caretRangeFromPoint = vi.fn(() => caret);
+  Object.defineProperties(el, {
+    scrollHeight: { configurable: true, value: 2000 },
+    clientHeight: { configurable: true, value: 400 },
+  });
+  const scroll = vi.spyOn(el, 'scrollTo').mockImplementation((options: ScrollToOptions | number) => {
+    if (typeof options === 'object') el.scrollTop = options.top ?? 0;
+  });
+  onTestFinished(() => {
+    scroll.mockRestore();
+    el.scrollTop = 0;
+    Reflect.deleteProperty(el, 'scrollHeight');
+    Reflect.deleteProperty(el, 'clientHeight');
+    Reflect.deleteProperty(document, 'caretRangeFromPoint');
+    vi.stubGlobal('ResizeObserver', undefined);
+  });
+  el.scrollTop = 500;
+  el.dispatchEvent(new Event('scroll'));
+  code.innerHTML = '<span>first\n<span>second</span></span>';
+  code.classList.add('hljs');
+  expect(caret.startContainer).toBe(code);
+  blockTop += 60;
+  resize();
+  expect(el.scrollTop).toBe(560);
+  expect(caret.startOffset).toBe(1);
+  resize();
+  expect(el.scrollTop).toBe(560);
+});

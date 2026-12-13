@@ -39,11 +39,29 @@ function rangeAt(x: number, y: number) {
   return range;
 }
 
+// Highlighting replaces a code block's text and resets its live range to
+// (block, 0). Find the same character once, on the next resize after replacement.
+function anchorTop(range: Range, offset: number) {
+  const block = range.startContainer;
+  if (block instanceof Element && block.classList.contains('hljs') && !range.startOffset) {
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node && offset >= node.nodeValue!.length) {
+      const next = walker.nextNode();
+      if (!next) break;
+      offset -= node.nodeValue!.length;
+      node = next;
+    }
+    if (node) range.setStart(node, Math.min(offset, node.nodeValue!.length));
+  }
+  return range.getBoundingClientRect().top;
+}
+
 // Keep a character on the first visible line in place, even in a single long
 // paragraph. Measuring a range doesn't move focus or change the selection.
 function trackPosition(el: HTMLElement, page: Element) {
   if (typeof ResizeObserver === 'undefined') return;
-  let anchor: { range: Range; y: number } | 'end' | undefined;
+  let anchor: { range: Range; offset: number; y: number } | 'end' | undefined;
   let lastTop = -1;
 
   function remember() {
@@ -56,7 +74,9 @@ function trackPosition(el: HTMLElement, page: Element) {
       return;
     }
     const range = rangeAt(page.getBoundingClientRect().left + 16, el.getBoundingClientRect().top + 8);
-    if (range && page.contains(range.startContainer)) anchor = { range, y: range.getBoundingClientRect().top };
+    if (range && page.contains(range.startContainer)) {
+      anchor = { range, offset: range.startOffset, y: range.getBoundingClientRect().top };
+    }
   }
 
   const observer = new ResizeObserver(() => {
@@ -64,7 +84,7 @@ function trackPosition(el: HTMLElement, page: Element) {
     if (!anchor) return;
     const top = anchor === 'end'
       ? el.scrollHeight - el.clientHeight
-      : el.scrollTop + anchor.range.getBoundingClientRect().top - anchor.y;
+      : el.scrollTop + anchorTop(anchor.range, anchor.offset) - anchor.y;
     if (Math.abs(top - el.scrollTop) >= 1) el.scrollTo({ top, behavior: 'instant' });
     lastTop = el.scrollTop;
   });

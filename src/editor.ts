@@ -307,7 +307,19 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
   scroll.addEventListener('mousedown', (event) => {
     if (event.target !== scroll || event.button !== 0 || event.defaultPrevented) return;
     const { left, top } = scroll.getBoundingClientRect();
-    if (event.clientX - left >= scroll.clientWidth || event.clientY - top >= scroll.clientHeight) return;
+    const { clientWidth, clientHeight } = scroll;
+    const right = clientWidth - (event.clientX - left);
+    const bottom = clientHeight - (event.clientY - top);
+    // Overlay scrollbars sit inside the client area. Reserve their edge
+    // only on an overflowing axis without a measured scrollbar gutter.
+    const overlay = 15;
+    if (right <= 0 || bottom <= 0 ||
+        (right <= overlay && scroll.offsetWidth === clientWidth && scroll.scrollHeight > clientHeight) ||
+        (bottom <= overlay && scroll.offsetHeight === clientHeight && scroll.scrollWidth > clientWidth)) {
+      // Keep keyboard focus without interfering with the native drag.
+      event.preventDefault();
+      return;
+    }
     if (!view.contentDOM.dispatchEvent(new MouseEvent('mousedown', event))) event.preventDefault();
   });
 
