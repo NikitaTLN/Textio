@@ -221,6 +221,7 @@ body.viewing > #editor {
 }
 
 :where(body) > #preview ::selection {
+  color: var(--text);
   background: var(--selection);
 }
 

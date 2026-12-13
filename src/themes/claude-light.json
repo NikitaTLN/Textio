@@ -10,7 +10,7 @@
     "text-muted": "#6b6a63",
     "accent": "#a8502f",
     "selection": "#f0d9cc",
-    "cursor": "#d97757",
+    "cursor": "#a8502f",
     "syntax-heading": "#141413",
     "syntax-emphasis": "#3d3d3a",
     "syntax-strong": "#141413",

@@ -31,6 +31,12 @@ body > #preview {
   min-height: 0;
 }
 
+/* CodeMirror draws the selection background on a separate layer. */
+body > #editor .cm-content::selection,
+body > #editor .cm-content ::selection {
+  color: var(--text);
+}
+
 /* Keep the scrollbar at the edge and count the button towards the inset. */
 body > #editor .cm-scroller,
 body > #preview {

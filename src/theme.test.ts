@@ -29,6 +29,24 @@ describe.each(themes)('built-in theme $name', (theme) => {
     }
   });
 
+  test('editor text and the caret stay legible on the active line', () => {
+    const { colors } = theme;
+    // The active line paints 40% selection over the document in sRGB (editor.ts).
+    const active = '#' + [1, 3, 5].map((i) => {
+      const background = parseInt(colors.background!.slice(i, i + 2), 16);
+      const selection = parseInt(colors.selection!.slice(i, i + 2), 16);
+      return Math.round(background * 0.6 + selection * 0.4).toString(16).padStart(2, '0');
+    }).join('');
+    for (const token of tokens) {
+      if (token !== 'text' && !token.startsWith('syntax-') && !token.startsWith('code-')) continue;
+      const ratio = contrast(colors[token]!, active);
+      expect(ratio, `${token} on the active line is ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(colors.cursor!, active)).toBeGreaterThanOrEqual(3);
+    // Vim uses the document background as the text color inside its block cursor.
+    expect(contrast(colors.cursor!, colors.background!)).toBeGreaterThanOrEqual(4.5);
+  });
+
   test('text reaches WCAG AA contrast on panels, selections, and code blocks', () => {
     const surfaces: [string, string[]][] = [
       ['surface', ['accent', 'text', 'text-muted']],
