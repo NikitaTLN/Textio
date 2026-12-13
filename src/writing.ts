@@ -1,5 +1,6 @@
 import { EditorState, type Extension, type Line, type Range, type Text, type TextIterator } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
+import { reveal, searchMatches } from './editor';
 
 const dim = Decoration.line({ class: 'cm-dim' });
 
@@ -100,7 +101,8 @@ export const typewriter: Extension = [
     // Repainting the same selection after a layout change needn't move the reader.
     const move = tr.selection && (tr.scrollIntoView || tr.selection !== tr.startState.selection);
     if ((!tr.docChanged && !move) || tr.isUserEvent('select.pointer')) return null;
-    return { effects: EditorView.scrollIntoView(tr.newSelection.main.head, { y: 'center' }) };
+    const { main } = tr.newSelection;
+    return { effects: reveal(tr.startState, searchMatches.has(main) ? main : main.head, true) };
   }),
   // Room above the first line and below the last, so they can reach the middle too.
   EditorView.theme({ '.cm-content': { paddingTop: '45vh !important', paddingBottom: '50vh !important' } }),

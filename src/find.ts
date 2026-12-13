@@ -1,6 +1,6 @@
 import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
 import { keymap } from '@codemirror/view';
-import type { Editor } from './editor';
+import { reveal, searchMatches, type Editor } from './editor';
 import './find.css';
 
 const added = new WeakSet<Editor>();
@@ -8,7 +8,16 @@ const added = new WeakSet<Editor>();
 /** Opens the search bar, with the cursor in the replace field when asked. */
 export function find(editor: Editor, replace = false): void {
   if (!added.has(editor)) {
-    editor.addExtension([search({ top: true }), keymap.of(searchKeymap)]);
+    editor.addExtension([
+      search({
+        top: true,
+        scrollToMatch(range, view) {
+          searchMatches.add(range);
+          return reveal(view.state, range);
+        },
+      }),
+      keymap.of(searchKeymap),
+    ]);
     added.add(editor);
   }
   openSearchPanel(editor.view);

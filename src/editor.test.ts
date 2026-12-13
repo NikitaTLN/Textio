@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { findNext, findPrevious, replaceNext, SearchQuery, setSearchQuery } from '@codemirror/search';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { getCM, Vim, vim } from '@replit/codemirror-vim';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -229,6 +230,54 @@ test('a missed resize target gets one correction unless the user has since moved
   dispatch.mockClear();
   reflow();
   expect(dispatch).not.toHaveBeenCalled();
+});
+
+test.each([false, true])('Find follows the whole match and restores the line inset only for hits at column zero (typewriter = %s)', (center) => {
+  const { view } = editor;
+  editor.setOptions({ ...defaults, wordWrap: false });
+  if (center) editor.setWriting(typewriter);
+  editor.setDoc('target\nearly target');
+  find(editor);
+  view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: 'target' })) });
+  vi.spyOn(view.contentDOM, 'offsetLeft', 'get').mockReturnValue(530);
+  const left = () => Math.max(...view.state.facet(EditorView.scrollMargins).map((get) => get(view)?.left ?? 0));
+  const updates: ViewUpdate[] = [];
+  editor.onUpdate((update) => updates.push(update));
+  const y = center ? 'center' : 'nearest';
+  expect(findNext(view)).toBe(true);
+  expect(updates.at(-1)!.transactions[0]!.effects.at(-1)).toEqual(EditorView.scrollIntoView(view.state.selection.main, { y }));
+  expect(left()).toBe(530);
+  expect(findPrevious(view)).toBe(true);
+  expect(updates.at(-1)!.transactions[0]!.effects.at(-1)).toEqual(EditorView.scrollIntoView(view.state.selection.main, { y }));
+  expect(left()).toBe(0);
+  view.dispatch({ selection: { anchor: 0, head: 6 }, userEvent: 'select', scrollIntoView: true });
+  expect(left()).toBe(0);
+  if (center) expect(updates.at(-1)!.transactions[0]!.effects.at(-1)).toEqual(EditorView.scrollIntoView(6, { y }));
+});
+
+test.each([false, true])('Replace reveals a match beyond the old EOF in the updated document (typewriter = %s)', (center) => {
+  const { view } = editor;
+  editor.setOptions({ ...defaults, wordWrap: false });
+  if (center) editor.setWriting(typewriter);
+  editor.setDoc('target\ntarget');
+  find(editor);
+  view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: 'target', replace: 'a longer\\nreplacement' })) });
+  findNext(view);
+  const dispatch = vi.spyOn(view, 'dispatch');
+  expect(replaceNext(view)).toBe(true);
+  const { main } = view.state.selection;
+  expect(view.state.doc.line(3).from).toBe(main.from);
+  expect(main.to).toBe(view.state.doc.length);
+  expect(dispatch).toHaveBeenLastCalledWith({ effects: EditorView.scrollIntoView(main, { y: center ? 'center' : 'nearest' }) });
+});
+
+test('typewriter centers the new caret after a paste grows the document beyond the old EOF', () => {
+  const { view } = editor;
+  editor.setWriting(typewriter);
+  editor.setDoc('text', 4);
+  const dispatch = vi.spyOn(view, 'dispatch');
+  view.dispatch(view.state.replaceSelection('line\n'.repeat(320)), { userEvent: 'input.paste', scrollIntoView: true });
+  expect(dispatch).toHaveBeenLastCalledWith({ effects: EditorView.scrollIntoView(view.state.doc.length, { y: 'center' }) });
 });
 
 test.each([false, true])('opening search for the first time preserves Vim insert mode (replace = %s)', (replace) => {

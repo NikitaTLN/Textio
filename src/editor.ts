@@ -1,8 +1,20 @@
-import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, StateEffect, type Extension, type SelectionRange } from '@codemirror/state';
 import { EditorView, ViewPlugin, drawSelection, highlightActiveLine, keymap, lineNumbers, type ViewUpdate } from '@codemirror/view';
 import { indentUnit } from '@codemirror/language';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { onSettingChange, settings, type Settings } from './settings';
+
+// Only Find and Replace should reveal both ends of a selection.
+export const searchMatches = new WeakSet<SelectionRange>();
+
+// CodeMirror clips scroll effects to the document *before* the edit.
+// A target past its end must wait until the new document is installed.
+const afterEdit = StateEffect.define<StateEffect<unknown>>();
+
+export function reveal(state: EditorState, target: number | SelectionRange, center = false) {
+  const effect = EditorView.scrollIntoView(target, { y: center ? 'center' : 'nearest' });
+  return (typeof target === 'number' ? target : target.to) > state.doc.length ? afterEdit.of(effect) : effect;
+}
 
 // Changing phrases on first search would recreate CodeMirror's view plugins,
 // including Vim, and take a writer out of insert mode.
@@ -214,8 +226,9 @@ const configure = (o: EditorOptions): Extension => [
   // Restore the full inset at line starts. Elsewhere only the sticky
   // gutter (handled by CodeMirror) obscures text on the left.
   o.wordWrap ? EditorView.lineWrapping : EditorView.scrollMargins.of((view) => {
-    const { head } = view.state.selection.main;
-    const atStart = view.state.doc.lineAt(head).from === head;
+    const { main } = view.state.selection;
+    const pos = searchMatches.has(main) ? main.from : main.head;
+    const atStart = view.state.doc.lineAt(pos).from === pos;
     return { left: atStart ? view.contentDOM.offsetLeft : 0, right: modeSpace(view) };
   }),
   o.lineNumbers ? numbers : [],
@@ -274,6 +287,10 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
         keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged || update.selectionSet) for (const listener of listeners) listener(update);
+          if (update.docChanged) {
+            const last = update.transactions.at(-1)?.effects.at(-1);
+            if (last?.is(afterEdit)) update.view.dispatch({ effects: last.value });
+          }
         }),
         look,
         optionsSlot.of(configure(options)),
