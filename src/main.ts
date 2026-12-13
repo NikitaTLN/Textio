@@ -62,6 +62,8 @@ const source = {
 // Everything below the editor loads the first time it is called up.
 let preview: typeof import('./preview') | undefined;
 let status: typeof import('./status') | undefined;
+let explorer: typeof import('./explorer') | undefined;
+const loadExplorer = async () => (explorer ??= await import('./explorer'));
 
 async function setFormat(next: Format): Promise<void> {
   format = next;
@@ -143,6 +145,9 @@ const zoom = (by: number) => setSetting('zoom', Math.min(3, Math.max(0.5, Math.r
 const fixed: Action[] = [
   { title: 'New', keys: ['Mod-n'], run: newFile },
   { title: 'Open…', keys: ['Mod-o'], run: () => openFile() },
+  { title: 'Toggle File Explorer', keys: ['Mod-Shift-e'], run: async () => (await loadExplorer()).toggleExplorer() },
+  { title: 'Open Folder…', run: async () => (await loadExplorer()).openFolder() },
+  { title: 'Reveal Current File in Explorer', run: async () => (await loadExplorer()).revealCurrent() },
   { title: 'Save', keys: ['Mod-s'], run: () => saveFile() },
   { title: 'Save As…', keys: ['Mod-Shift-s'], run: () => saveFile(true) },
   { title: 'Export as HTML…', run: exportHtml },
@@ -252,6 +257,7 @@ onSettingChange((key) => {
   else if (key === 'focusMode' || key === 'typewriter') void applyWriting();
   else if (key === 'autosave' && settings().autosave) void autosave();
   else if (key === 'statusLine') void showStatus();
+  else if (key === 'explorerHidden') void explorer?.refreshExplorer();
   else if (key === 'modeButton') modeButton.hidden = !settings().modeButton;
   else if (key === 'math' || key === 'showFrontMatter') void preview?.refreshView(true);
   else if (key === 'defaultFormat' && currentPath() === null) void setFormat(formatOf(null));
@@ -278,8 +284,11 @@ void getCurrentWebview().onDragDropEvent((event) => {
   if (dropped) void openFile(dropped);
 });
 
-const session = boot.session as { lastFile?: unknown; cursor?: unknown; recent?: unknown } | null;
-initFiles(editor, (path) => void setFormat(formatOf(path)), session?.recent);
+const session = boot.session as (NonNullable<Parameters<typeof initFiles>[2]> & { lastFile?: unknown; cursor?: unknown }) | null;
+initFiles(editor, (path, saved) => {
+  void setFormat(formatOf(path));
+  explorer?.documentUpdated(path, saved);
+}, session);
 if (boot.open) {
   await openRequest(boot.open);
 } else if (boot.restore && typeof session?.lastFile === 'string') {

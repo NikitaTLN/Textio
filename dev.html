@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Textio (browser harness)</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -24,12 +25,74 @@
       };
       window.calls = [];
       window.custom = {};
+      let fake;
+      const disk = () => fake ??= new Map([
+        ...['/', '/samples', '/samples/notes', '/samples/notes/drafts', '/samples/big', '/samples/unreadable']
+          .map((path) => [path, { directory: true }]),
+        ...['md', 'adoc', 'org', 'dj', 'textile', 'txt']
+          .map((extension) => [`/samples/sample.${extension}`, { source: `/samples/sample.${extension}` }]),
+        ['/samples/.hidden.md', { text: '# Hidden sample' }],
+        ['/samples/settings.ini', { text: '[sample]\nsetting = true\n' }],
+        ['/samples/notes/welcome.md', { text: '# Welcome\n' }],
+        ['/samples/notes/drafts/todo.md', { text: '# Things to do\n' }],
+        ...Array.from({ length: 5000 }, (_, i) => [`/samples/big/Note ${i + 1}.md`, { text: `# Note ${i + 1}\n` }]),
+      ]);
+      const dirname = (path) => path === '/' ? null : path.slice(0, path.lastIndexOf('/')) || '/';
+      const basename = (path) => path.slice(path.lastIndexOf('/') + 1);
+      const entry = (path, node) => ({ path, name: basename(path), directory: !!node.directory });
+      const visible = (path, showHidden) => showHidden || !basename(path).startsWith('.');
       window.__TAURI_INTERNALS__ = {
         metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
         transformCallback: () => 1,
         async invoke(cmd, args) {
           window.calls.push([cmd, args]);
-          if (cmd === 'read_file') return (await fetch(args.path)).text();
+          if (cmd === 'read_file') {
+            const node = disk().get(args.path);
+            if (node?.directory) throw 'This is a folder';
+            if (node && 'text' in node) return node.text;
+            const response = await fetch(node?.source ?? args.path);
+            if (!response.ok) throw 'not found';
+            return response.text();
+          }
+          if (cmd === 'write_file') disk().set(args.path, { text: args.text });
+          if (cmd === 'plugin:path|dirname') return dirname(args.path);
+          if (cmd === 'plugin:dialog|open') return args.options.directory ? '/samples' : null;
+          if (cmd === 'plugin:dialog|message') return window.unsavedAnswer ?? 'Cancel';
+          if (cmd === 'explorer_list') {
+            if (!disk().get(args.folder)?.directory || args.folder === '/samples/unreadable') throw "Can't read folder";
+            return [...disk()].filter(([path]) => dirname(path) === args.folder && (visible(path, args.showHidden) || path === args.reveal))
+              .map(([path, node]) => entry(path, node));
+          }
+          if (cmd === 'explorer_walk') {
+            const prefix = args.folder === '/' ? '/' : args.folder + '/';
+            const files = [];
+            for (const [path, node] of disk()) {
+              if (!path.startsWith(prefix) || node.directory) continue;
+              const relative = path.slice(prefix.length);
+              const parts = relative.split('/');
+              if (parts.some((name) => ['.git', 'node_modules', 'target'].includes(name) || !visible(name, args.showHidden))) continue;
+              files.push({ ...entry(path, node), parent: dirname(path), folder: parts.slice(0, -1).join('/'), relative });
+            }
+            return { files, limited: false };
+          }
+          if (['explorer_create_file', 'explorer_create_folder', 'explorer_rename'].includes(cmd)) {
+            if (!disk().get(args.folder)?.directory || args.folder === '/samples/unreadable') throw "Can't write in this folder";
+            const prefix = args.folder === '/' ? '/' : args.folder + '/';
+            const path = prefix + args.name;
+            if (disk().has(path)) throw 'That name already exists.';
+            if (cmd === 'explorer_rename') {
+              const old = prefix + args.oldName;
+              if (!disk().has(old)) throw 'not found';
+              for (const [key, node] of [...disk()]) {
+                if (key !== old && !key.startsWith(old + '/')) continue;
+                disk().delete(key);
+                disk().set(path + key.slice(old.length), node);
+              }
+            } else {
+              disk().set(path, cmd === 'explorer_create_folder' ? { directory: true } : { text: '' });
+            }
+            return path;
+          }
           // Set window.mtime in the console to play another program changing the file.
           if (cmd === 'file_modified') return window.mtime ?? 1;
           // Set window.saveTo to a path to play the user picking one in a save dialog.

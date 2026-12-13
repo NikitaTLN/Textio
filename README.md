@@ -1,8 +1,8 @@
 # Textio
 
 Textio is a lightweight desktop editor for Markdown and other plain-text formats.
-It opens to a quiet page for writing, with a rendered view, searchable commands,
-and settings a shortcut away.
+It opens to a quiet page for writing, with a rendered view, file explorer,
+searchable commands, and settings a shortcut away.
 
 [Website](https://nikitatln.github.io/Textio/) · [GitHub Releases](https://github.com/NikitaTLN/Textio/releases) · [SHA-256 checksums](https://nikitatln.github.io/Textio/downloads/SHA256SUMS.txt)
 
@@ -35,6 +35,8 @@ then look for **Open Anyway** under **System Settings → Privacy & Security**.
    Press `Esc` or `Ctrl+E` to return to the editor.
 3. Press `Ctrl+K` to search the command palette. Open **Settings** with `Ctrl+,`
    to change the theme, fonts, or writing layout.
+4. Press `Ctrl+Shift+E` to open the file explorer. Choose **Open Folder…** in
+   the command palette to browse a different folder.
 
 | Edit in the Ink theme | Read in the Paper theme |
 |---|---|
@@ -71,6 +73,7 @@ On macOS, use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
 | Settings | `Ctrl+,` |
 | New / New window | `Ctrl+N` / `Ctrl+Shift+N` |
 | Open | `Ctrl+O` |
+| Toggle File Explorer | `Ctrl+Shift+E` |
 | Save / Save As | `Ctrl+S` / `Ctrl+Shift+S` |
 | Switch between edit and view | `Ctrl+E` |
 | Find / Replace | `Ctrl+F` / `Ctrl+H` |
@@ -87,6 +90,9 @@ On macOS, use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
   and `:w`, `:q`, and `:wq`.
 - **Files.** Textio restores the last file and cursor position, lists recent
   files in the command palette, and asks before closing with unsaved changes.
+  The file explorer stays beside the document while you browse and filter a
+  folder, open files, or create and rename files and folders. Turn on
+  **Show hidden files** in Settings to include hidden entries.
   Optional autosave saves files you’ve already named and pauses if the file
   changes on disk. A notice lets you reload it. Choose **Export as HTML…** to
   save the rendered document with the current theme and font settings.

@@ -38,8 +38,9 @@ async function draw(): Promise<void> {
   void highlightCode(page);
 }
 
-function leave(): void {
-  const at = position(pane!);
+export function leaveView(keepPosition = true): void {
+  if (!viewing()) return;
+  const at = keepPosition ? position(pane!) : 0;
   document.body.classList.remove('viewing');
   scrollTo(source.editor.view.scrollDOM, at);
   source.editor.view.focus();
@@ -51,7 +52,7 @@ function create(): HTMLElement {
   el.tabIndex = -1;
   el.append(document.createElement('div'));
   el.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') leave();
+    if (e.key === 'Escape') leaveView();
   });
   // Links never open inside the app: web links go to the system browser, and
   // links within the document scroll to their target.
@@ -73,7 +74,7 @@ function create(): HTMLElement {
 /** Switches between the editor and the rendered view of the same document. */
 export async function toggleView(from: Source): Promise<void> {
   source = from;
-  if (viewing()) return leave();
+  if (viewing()) return leaveView();
   pane ??= create();
   const at = position(source.editor.view.scrollDOM);
   await draw();
