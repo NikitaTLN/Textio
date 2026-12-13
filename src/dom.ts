@@ -1,3 +1,4 @@
+import { EditorView } from '@codemirror/view';
 import './panels.css';
 
 /** Creates an element with properties and children. */
@@ -41,5 +42,12 @@ export function trapKeys(panel: HTMLElement, close: () => void): () => void {
 export function restoreFocus(before: HTMLElement | null): void {
   const activeDocument = document.body.classList.contains('viewing') ? '#preview' : '.cm-content';
   const target = before !== document.body && before?.getClientRects().length ? before : document.querySelector<HTMLElement>(activeDocument);
+  const view = target && EditorView.findFromDOM(target);
+  if (view && target === view.contentDOM) {
+    // Escape can beat a number field's selectionchange. Let CodeMirror see
+    // that the DOM selection left the editor before it restores the range.
+    document.dispatchEvent(new Event('selectionchange'));
+    return view.focus();
+  }
   target?.focus({ preventScroll: true });
 }

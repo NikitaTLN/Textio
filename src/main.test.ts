@@ -105,7 +105,13 @@ test('Replace cancels pending settings and Find dismisses open settings', async 
   press('f');
   await vi.dynamicImportSettled();
   expect(document.querySelector('[role=dialog]')).toBeNull();
-  expect(document.activeElement?.getAttribute('name')).toBe('search');
+  const search = document.activeElement!;
+  expect(search.getAttribute('name')).toBe('search');
+  vi.spyOn(search, 'getClientRects').mockReturnValue([new DOMRect()] as unknown as DOMRectList);
+  press(',');
+  await vi.dynamicImportSettled();
+  press('Escape', false);
+  expect(document.activeElement).toBe(search);
   press('Escape', false);
 });
 
@@ -201,4 +207,33 @@ test('Reload returns the keyboard to the document and leaves an active dialog al
   await reload('.cm-content', false);
   expect(document.activeElement).toBe(control);
   press('Escape', false);
+});
+
+test.each([[8, 2], [2, 8], [5, 5]])('Escape from a number field restores selection %i → %i before typing', async (anchor, head) => {
+  const view = EditorView.findFromDOM(document.querySelector('.cm-editor')!)!;
+  setSetting('lineNumbers', true);
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'Window seat' }, selection: { anchor, head } });
+  view.focus();
+  press(',');
+  await vi.dynamicImportSettled();
+  const tabs = document.querySelectorAll<HTMLButtonElement>('.settings nav button');
+  Array.from(tabs).find((tab) => tab.textContent === 'Writing')!.click();
+  const gap = document.querySelector<HTMLInputElement>('#setting-lineNumberGap')!;
+  const selection = document.getSelection()!;
+  // CodeMirror still sees the editor range when the tab gains focus.
+  document.dispatchEvent(new Event('selectionchange'));
+  // Escape beats the number field's pending selectionchange.
+  gap.focus();
+  selection.removeAllRanges();
+  gap.stepUp();
+  gap.dispatchEvent(new Event('input', { bubbles: true }));
+  // Model the browser placing the caret at the start on refocus.
+  view.contentDOM.addEventListener('focus', () => selection.collapse(view.domAtPos(0).node, 0), { once: true });
+  press('Escape', false);
+  expect(view.hasFocus).toBe(true);
+  expect([selection.anchorOffset, selection.focusOffset]).toEqual([anchor, head]);
+  document.dispatchEvent(new Event('selectionchange'));
+  expect(view.state.selection.main).toMatchObject({ anchor, head });
+  view.dispatch(view.state.replaceSelection('x'));
+  expect(view.state.doc.toString()).toBe(anchor === head ? 'Windoxw seat' : 'Wixeat');
 });
