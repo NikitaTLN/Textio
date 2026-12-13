@@ -37,7 +37,8 @@ const look = EditorView.theme({
   '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--selection) 40%, transparent)' },
   '.cm-gutters': { border: 'none', backgroundColor: 'var(--background)', color: 'var(--text-muted)' },
   '.cm-lineNumbers .cm-gutterElement': {
-    padding: '0 12px 0 4px',
+    minWidth: '0',
+    padding: '0 var(--line-number-gap) 0 4px',
     fontSize: '0.875em',
     fontVariantNumeric: 'tabular-nums',
     lineHeight: 'calc(var(--editor-size) * var(--editor-line-height))',
@@ -239,7 +240,7 @@ const configure = (o: EditorOptions): Extension => [
 ];
 
 const layoutKeys: readonly (keyof Settings)[] = [
-  'paddingX', 'paddingY', 'modeButton', 'columnWidth', 'wordWrap', 'lineNumbers', 'zoom',
+  'paddingX', 'paddingY', 'modeButton', 'columnWidth', 'wordWrap', 'lineNumbers', 'lineNumberGap', 'zoom',
   'editorFont', 'editorFontSize', 'editorLineHeight', 'editorLetterSpacing', 'ligatures',
 ];
 
@@ -327,6 +328,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
   // measure request alone misses e.g. letter spacing and a fixed column.
   onSettingChange((key) => {
     if (!layoutKeys.includes(key)) return;
+    if (key === 'lineNumberGap' && !options.lineNumbers) return;
     if (visibleCaret(view)) {
       view.dispatch({ selection: view.state.selection, scrollIntoView: true });
       return;

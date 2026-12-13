@@ -58,6 +58,7 @@ export const sections: { title: string; rows: Row[] }[] = [
       { key: 'wordWrap', label: 'Wrap long lines', kind: 'toggle' },
       { key: 'columnWidth', label: 'Column width', kind: 'width', suggested: 72 },
       { key: 'lineNumbers', label: 'Line numbers', kind: 'toggle' },
+      { key: 'lineNumberGap', label: 'Line number gap', kind: 'number', min: 0, max: 64, step: 1, unit: 'px' },
       { key: 'highlightLine', label: 'Highlight the current line', kind: 'toggle' },
       { key: 'tabSize', label: 'Tab width', kind: 'number', min: 1, max: 8, step: 1, unit: 'spaces' },
       { key: 'indentWithTabs', label: 'Indent with tabs', kind: 'toggle' },

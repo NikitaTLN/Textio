@@ -84,7 +84,9 @@ On macOS, use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
   24 px at the sides and 32 px at the top. Saved insets carry over on upgrade.
   The corner button and line-number gutter have their own space.
 - **Writing.** Focus mode dims other paragraphs. Typewriter scrolling keeps your
-  cursor line centered. Both modes use the full available width by default.
+  cursor line centered. **Line number gap** sets the space between line numbers
+  and text from 0 to 64 px (12 px by default). You can set it even when line
+  numbers are hidden. Both modes use the full available width by default.
   Set a 20–400 character limit independently in **Writing → Column width** and
   **View → Content width**. Nearby cursor moves and short scrolls glide, while
   distant jumps are instant. Smooth motion respects the system’s reduced-motion

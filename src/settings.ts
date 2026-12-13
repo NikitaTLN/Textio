@@ -34,6 +34,7 @@ export interface Settings {
   /** Maximum characters per line, or zero to fill the window. */
   columnWidth: number;
   lineNumbers: boolean;
+  lineNumberGap: number;
   highlightLine: boolean;
   tabSize: number;
   indentWithTabs: boolean;
@@ -85,6 +86,7 @@ export const defaults: Settings = {
   wordWrap: true,
   columnWidth: 0,
   lineNumbers: false,
+  lineNumberGap: 12,
   highlightLine: false,
   tabSize: 4,
   indentWithTabs: false,
@@ -133,6 +135,7 @@ export const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
   wordWrap: isBoolean,
   columnWidth: isWidth,
   lineNumbers: isBoolean,
+  lineNumberGap: isWhole(0, 64),
   highlightLine: isBoolean,
   tabSize: isWhole(1, 8),
   indentWithTabs: isBoolean,
@@ -221,6 +224,7 @@ export function applySettings(s: Settings, root: HTMLElement = document.document
   set('--editor-letter-spacing', `${s.editorLetterSpacing}px`);
   set('--editor-ligatures', s.ligatures ? 'normal' : 'none');
   set('--column-width', s.columnWidth ? `${s.columnWidth}ch` : 'none');
+  set('--line-number-gap', `${s.lineNumberGap}px`);
   set('--preview-font', font(s.previewFont, systemFonts.view));
   set('--preview-size', `${s.previewFontSize * s.zoom}px`);
   set('--preview-line-height', String(s.previewLineHeight));

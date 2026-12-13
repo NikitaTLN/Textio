@@ -94,6 +94,27 @@ test.each(['columnWidth', 'previewWidth'] as const)('%s accepts full width or a 
   for (const width of [-1, 1, 19, 401, NaN, '0', false, null]) expect(valid[key](width)).toBe(false);
 });
 
+test('line number gap defaults to 12 and accepts only whole pixels from 0 to 64', () => {
+  expect(loadSettings(v1).lineNumberGap).toBe(12);
+  for (const gap of [0, 1, 23, 64]) expect(valid.lineNumberGap(gap)).toBe(true);
+  for (const gap of [-1, 0.5, 65, '1', null]) expect(valid.lineNumberGap(gap)).toBe(false);
+});
+
+test('line number gap applies live, persists with numbers hidden and resets independently', () => {
+  const style = page();
+  const save = vi.fn();
+  initSettings({ version: VERSION, paddingX: 80, paddingY: 0 }, save);
+  setSetting('lineNumberGap', 0);
+  expect(style.setProperty).toHaveBeenCalledWith('--line-number-gap', '0px');
+  expect(loadSettings(save.mock.calls[0]![0])).toMatchObject({ lineNumbers: false, lineNumberGap: 0 });
+  adoptSettings({ ...settings(), lineNumberGap: 64 });
+  expect(style.setProperty).toHaveBeenCalledWith('--line-number-gap', '64px');
+  expect(save).toHaveBeenCalledTimes(1);
+  resetSettings(['lineNumberGap']);
+  expect(settings()).toMatchObject({ lineNumberGap: 12, paddingX: 80, paddingY: 0 });
+  vi.unstubAllGlobals();
+});
+
 test('explicit widths survive saving and reloading after migration, and reset independently', () => {
   const style = page();
   const save = vi.fn();

@@ -184,6 +184,21 @@ test('a layout change follows a visible typewriter caret but leaves an offscreen
   expect(dispatch).toHaveBeenCalledWith({ selection: view.state.selection, scrollIntoView: true });
 });
 
+test('line number gap redraws the same selection only when numbers are visible', () => {
+  const { view } = editor;
+  editor.setDoc('First line\nSecond line');
+  view.dispatch({ selection: { anchor: 8, head: 2 } });
+  const { selection } = view.state;
+  const update = vi.fn();
+  editor.onUpdate(update);
+  setSetting('lineNumberGap', 0);
+  expect(update).not.toHaveBeenCalled();
+  editor.setOptions({ ...defaults, lineNumbers: true });
+  setSetting('lineNumberGap', defaults.lineNumberGap);
+  expect(update).toHaveBeenCalledTimes(1);
+  expect(view.state.selection).toBe(selection);
+});
+
 test('changing glyph spacing redraws a selection without scrolling to its offscreen head', () => {
   const { view } = editor;
   editor.setWriting(typewriter);
