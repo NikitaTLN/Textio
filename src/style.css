@@ -17,7 +17,7 @@ body {
   background: var(--background);
   color: var(--text);
   font: 13px/1.4 var(--ui-font);
-  --mode-space: 36px;
+  --mode-space: 44px;
   --inset: min(var(--pad-x), max(0px, 50vw - 96px));
 }
 
@@ -109,16 +109,16 @@ body > .notice button:hover {
 
 body > #mode {
   position: fixed;
-  top: 8px;
-  right: calc(4px + var(--scrollbar, 0px));
+  top: 11px;
+  right: max(18px, calc(var(--scrollbar, 0px) + 4px));
   z-index: 5;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: none;
   color: var(--text-muted);
   cursor: pointer;
@@ -129,7 +129,7 @@ body > #mode {
 body > #mode::before {
   content: '';
   position: absolute;
-  inset: -8px -4px -4px 0;
+  inset: -11px 0 -4px;
   z-index: -1;
   background: var(--background);
   pointer-events: none;
@@ -168,10 +168,14 @@ body > .notice button:focus-visible {
   outline-offset: 1px;
 }
 
+body > #mode:focus-visible {
+  outline-offset: -2px;
+}
+
 body > #mode svg {
-  width: 32px;
-  height: 32px;
-  padding: 7px;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
   border-radius: inherit;
   transition: background-color 120ms ease-out;
   fill: none;

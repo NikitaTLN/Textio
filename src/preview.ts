@@ -1,4 +1,4 @@
-import type { Text } from '@codemirror/state';
+import type { Text as DocumentText } from '@codemirror/state';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { Editor } from './editor';
 import { escapeHtml, type Format, type RenderOptions } from './formats/registry';
@@ -18,7 +18,7 @@ let pane: HTMLElement | undefined;
 let stopTracking: (() => void) | undefined;
 let draws = 0;
 let requested = false;
-let rendered: { doc: Text; format: Format; options: RenderOptions; highlighted: boolean } | undefined;
+let rendered: { doc: DocumentText; format: Format; options: RenderOptions; highlighted: boolean } | undefined;
 
 // A second toggle can cancel the first while its renderer is still loading.
 export const viewing = () => requested;
@@ -37,6 +37,22 @@ function rangeAt(x: number, y: number) {
   const range = document.createRange();
   range.setStart(caret.offsetNode, caret.offset);
   return range;
+}
+
+// WebKit can split a large code block into adjacent text nodes. Save the
+// offset within the whole block, without walking highlighted token siblings.
+function codeOffset(range: Range) {
+  const node = range.startContainer;
+  let offset = range.startOffset;
+  if (node instanceof Text && node.previousSibling instanceof Text &&
+      node.parentElement?.matches('pre code:not(.hljs), pre.src:not(.hljs)')) {
+    let prev: ChildNode | null = node.previousSibling;
+    while (prev instanceof Text) {
+      offset += prev.length;
+      prev = prev.previousSibling;
+    }
+  }
+  return offset;
 }
 
 // Highlighting replaces a code block's text and resets its live range to
@@ -75,7 +91,7 @@ function trackPosition(el: HTMLElement, page: Element) {
     }
     const range = rangeAt(page.getBoundingClientRect().left + 16, el.getBoundingClientRect().top + 8);
     if (range && page.contains(range.startContainer)) {
-      anchor = { range, offset: range.startOffset, y: range.getBoundingClientRect().top };
+      anchor = { range, offset: codeOffset(range), y: range.getBoundingClientRect().top };
     }
   }
 

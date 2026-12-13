@@ -311,20 +311,24 @@ test('reflow keeps the visible text through clamping, then follows explicit scro
   }
 });
 
-test('late highlighting keeps the same line of code anchored when text above reflows', async ({ onTestFinished }) => {
+test.for([false, true])('late highlighting keeps the same code line through reflow (split text = %s)', async (split, { onTestFinished }) => {
   let resize = () => {};
   vi.stubGlobal('ResizeObserver', class {
     constructor(callback: () => void) { resize = callback; }
     observe() {}
     disconnect() {}
   });
-  editor.setDoc('first\nsecond');
-  render.mockReturnValueOnce('<pre><code>first\nsecond</code></pre>');
+  const text = 'one🌊\nsecond';
+  editor.setDoc(text);
+  render.mockReturnValueOnce('<pre><code>' + text + '</code></pre>');
   await toggle();
   const el = pane();
   const code = el.querySelector('code')!;
   const caret = document.createRange();
-  caret.setStart(code.firstChild!, 7);
+  const first = code.firstChild as Text;
+  // WebKit can split a long block into adjacent text nodes before highlighting.
+  if (split) caret.setStart(first.splitText(3).splitText(3), 1);
+  else caret.setStart(first, 7);
   let blockTop = 480;
   caret.getBoundingClientRect = () => {
     const secondLine = caret.startContainer === code.firstChild ? caret.startOffset >= 6 : caret.startContainer.textContent === 'second';
@@ -348,12 +352,13 @@ test('late highlighting keeps the same line of code anchored when text above ref
   });
   el.scrollTop = 500;
   el.dispatchEvent(new Event('scroll'));
-  code.innerHTML = '<span>first\n<span>second</span></span>';
+  code.innerHTML = '<span>one🌊\n<span>second</span></span>';
   code.classList.add('hljs');
   expect(caret.startContainer).toBe(code);
   blockTop += 60;
   resize();
   expect(el.scrollTop).toBe(560);
+  expect(caret.startContainer.textContent).toBe('second');
   expect(caret.startOffset).toBe(1);
   resize();
   expect(el.scrollTop).toBe(560);

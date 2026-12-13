@@ -72,7 +72,7 @@ const look = EditorView.theme({
 function modeSpace(view: EditorView): number {
   if (!settings().modeButton) return 0;
   const bar = parseFloat(document.body.style.getPropertyValue('--scrollbar'));
-  return bar ? 36 + Math.max(0, bar + view.scrollDOM.clientWidth - innerWidth) : 36;
+  return 44 + (bar ? Math.max(0, bar + view.scrollDOM.clientWidth - innerWidth) : 0);
 }
 
 type Scrollport = Pick<HTMLElement, 'scrollLeft' | 'scrollTop' | 'clientWidth' | 'clientHeight'>;
@@ -312,7 +312,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
     const bottom = clientHeight - (event.clientY - top);
     // Overlay scrollbars sit inside the client area. Reserve their edge
     // only on an overflowing axis without a measured scrollbar gutter.
-    const overlay = 15;
+    const overlay = 17;
     if (right <= 0 || bottom <= 0 ||
         (right <= overlay && scroll.offsetWidth === clientWidth && scroll.scrollHeight > clientHeight) ||
         (bottom <= overlay && scroll.offsetHeight === clientHeight && scroll.scrollWidth > clientWidth)) {

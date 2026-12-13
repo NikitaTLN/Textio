@@ -50,12 +50,13 @@ test('the caret clears the corner button whether or not WebKit reserved a scroll
   editor.setOptions({ ...defaults, wordWrap: false });
   const width = vi.spyOn(view.scrollDOM, 'clientWidth', 'get');
   const right = () => Math.max(...view.state.facet(EditorView.scrollMargins).map((get) => get(view)?.right ?? 0));
+  width.mockReturnValue(innerWidth);
+  expect(right()).toBe(44);
   document.body.style.setProperty('--scrollbar', '17px');
   onTestFinished(() => { document.body.style.removeProperty('--scrollbar'); });
-  width.mockReturnValue(innerWidth);
-  expect(right()).toBe(53);
+  expect(right()).toBe(61);
   width.mockReturnValue(innerWidth - 17);
-  expect(right()).toBe(36);
+  expect(right()).toBe(44);
 });
 
 test('blank margins start CodeMirror selections and leave scrollbars and gutters alone', () => {
@@ -98,6 +99,10 @@ test.each([0, 15])('scrollbar presses keep focus and selection without swallowin
   );
   expect(press(795 + gutter, 100)).toBe(false);
   expect(press(100, 595 + gutter)).toBe(false);
+  if (!gutter) {
+    expect(press(783, 23)).toBe(false);
+    expect(press(100, 583)).toBe(false);
+  }
   expect(forward).not.toHaveBeenCalled();
   expect(view.state.selection.main).toMatchObject({ anchor: 2, head: 11 });
   expect(view.hasFocus).toBe(true);
@@ -106,8 +111,8 @@ test.each([0, 15])('scrollbar presses keep focus and selection without swallowin
   expect(press(795 + gutter, 100)).toBe(false);
   expect(document.activeElement).toBe(field);
   expect(forward).not.toHaveBeenCalled();
-  press(gutter ? 799 : 780, 100);
-  press(100, gutter ? 599 : 580);
+  press(gutter ? 799 : 782, 100);
+  press(100, gutter ? 599 : 582);
   expect(forward).toHaveBeenCalledTimes(2);
 });
 
