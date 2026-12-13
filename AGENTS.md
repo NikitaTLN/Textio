@@ -98,6 +98,9 @@ Where the build differs from the brief, on the owner's instruction:
   Links never open inside the window: web and mail links go to the system
   browser, and links to documents Textio knows open in a new Textio window.
   Never hand a local file to another program, so a click can't start one.
+  The view resolves local images after sanitizing and uses Tauri's asset
+  protocol with an image extension allowlist. HTML export keeps sanitized
+  image references as written.
 - **Dependencies:** check the size and that the project is maintained before you
   add one. Prefer the smaller option, or none. Say in the PR why it's needed.
 - **Out of scope:** tabs, additional sidebars, a toolbar, a menu bar,

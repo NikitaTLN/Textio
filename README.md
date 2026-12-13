@@ -103,6 +103,8 @@ On macOS, use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
   Optional autosave saves files you’ve already named and pauses if the file
   changes on disk. A notice lets you reload it. Choose **Export as HTML…** to
   save the rendered document with the current theme, fonts, and view width.
+  The view loads local images relative to the document. Save the HTML export
+  beside the source document to keep those image references working.
 - **Links.** In the view, web links open in your browser. A link to another
   document Textio can open, such as `[setup](docs/setup.md)`, opens it in a new
   window. Links to other kinds of files show a notice instead.

@@ -7,8 +7,8 @@ import { escapeHtml, type Format, type RenderOptions } from './formats/registry'
 import { highlightCode } from './highlight';
 import { linkTarget } from './links';
 import { notice } from './notice';
+import { previewContent } from './preview-images';
 import './preview.css';
-import { sanitize } from './sanitize';
 
 export interface Source {
   editor: Editor;
@@ -22,7 +22,7 @@ let pane: HTMLElement | undefined;
 let stopTracking: (() => void) | undefined;
 let draws = 0;
 let requested = false;
-let rendered: { doc: DocumentText; format: Format; options: RenderOptions; highlighted: boolean } | undefined;
+let rendered: { doc: DocumentText; format: Format; path: string | null; options: RenderOptions; highlighted: boolean } | undefined;
 
 // A second toggle can cancel the first while its renderer is still loading.
 export const viewing = () => requested;
@@ -131,15 +131,16 @@ async function draw(keep = false): Promise<void> {
   const { doc } = source.editor.view.state;
   const format = source.format();
   const options = source.options();
+  const path = currentPath();
   const page = pane.firstElementChild!;
   if (
-    rendered?.doc !== doc || rendered.format !== format ||
+    rendered?.doc !== doc || rendered.format !== format || rendered.path !== path ||
     rendered.options.math !== options.math || rendered.options.frontMatter !== options.frontMatter
   ) {
     rendered = undefined;
     const replace = (html: string) => {
       const hadFocus = page.contains(document.activeElement);
-      page.innerHTML = sanitize(html);
+      page.replaceChildren(previewContent(html, path));
       // Reload may have removed the focused link. Keep Escape in the preview.
       if (hadFocus && document.activeElement === document.body) focusPane();
     };
@@ -149,7 +150,7 @@ async function draw(keep = false): Promise<void> {
       const html = await render(doc.toString(), options);
       if (!current()) return;
       replace(html);
-      rendered = { doc, format, options, highlighted: false };
+      rendered = { doc, format, path, options, highlighted: false };
     } catch (err) {
       if (!current()) return;
       replace(`<p class="render-error">Can't show this ${format.name} document: ${escapeHtml(String(err))}</p>`);
@@ -247,6 +248,9 @@ function create(): HTMLElement {
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') leaveView();
   });
+  el.addEventListener('error', (e) => {
+    if (e.target instanceof HTMLImageElement) e.target.replaceWith(e.target.alt);
+  }, true);
   el.addEventListener('click', (e) => {
     const href = (e.target as Element).closest('a')?.getAttribute('href');
     if (href == null) return;

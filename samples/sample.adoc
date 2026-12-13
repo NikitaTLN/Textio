@@ -4,6 +4,8 @@
 A paragraph with _emphasis_, *strong text*, `inline code`, and a
 https://asciidoc.org[link].
 
+image::sample-image.svg[A crescent moon above two hills]
+
 == Lists
 
 * First item
