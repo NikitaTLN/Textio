@@ -38,6 +38,13 @@ fn file_modified(path: String) -> Option<u64> {
     Some(changed.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64)
 }
 
+/// Whether `path` is a file, not a folder or nothing. A link in the view asks
+/// first, because opening a path that isn't there would start a new file.
+#[tauri::command(async)]
+fn is_file(path: String) -> bool {
+    std::path::Path::new(&path).is_file()
+}
+
 #[tauri::command(async)]
 fn write_file(path: String, text: String) -> Result<(), String> {
     std::fs::write(path, text).map_err(|err| err.to_string())
@@ -282,6 +289,7 @@ pub fn run(started: Instant) {
             read_file,
             write_file,
             file_modified,
+            is_file,
             save_session,
             save_settings,
             list_fonts,

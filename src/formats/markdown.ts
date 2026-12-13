@@ -60,7 +60,13 @@ function math(md: MarkdownIt, katex: Katex): void {
   md.renderer.rules.math_block = (tokens, i) => `<p class="math">${tex(tokens[i]!.content, true)}</p>\n`;
 }
 
-const create = () => new createMarkdownIt({ html: true, linkify: true }).use(footnote).use(taskLists);
+function create(): MarkdownIt {
+  const md = new createMarkdownIt({ html: true, linkify: true }).use(footnote).use(taskLists);
+  // markdown-it refuses file:// links; the view opens them in Textio.
+  const valid = md.validateLink;
+  md.validateLink = (url) => /^file:/i.test(url) || valid(url);
+  return md;
+}
 let plain: MarkdownIt | undefined;
 let withMath: MarkdownIt | undefined;
 
