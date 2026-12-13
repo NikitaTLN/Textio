@@ -6,7 +6,7 @@ import { notice } from './notice';
 
 let editor: Editor;
 /** Called when another document is shown or the document gets a new path. */
-let documentChanged: (path: string | null) => void;
+let documentChanged: (path: string | null, saved?: boolean) => void;
 let path: string | null = null;
 let dirty = false;
 /** The file used CRLF line ends when it was read, so it is written back that way. */
@@ -17,6 +17,8 @@ let diskTime: number | null = null;
 let conflict = false;
 /** The files opened or saved last, newest first. */
 let recent: string[] = [];
+export const explorerSession: { folder?: unknown; explorerWidth?: unknown } = {};
+let diskChange: Promise<unknown> | undefined;
 
 const RECENT_MAX = 10;
 
@@ -31,10 +33,17 @@ function setDirty(value: boolean, force = false): void {
   void getCurrentWindow().setTitle(windowTitle(path, dirty));
 }
 
-export function initFiles(e: Editor, onDocument: typeof documentChanged, recentFiles: unknown = []): void {
+export function initFiles(
+  e: Editor,
+  onDocument: typeof documentChanged,
+  session?: { recent?: unknown; folder?: unknown; explorerWidth?: unknown } | null,
+): void {
   editor = e;
   documentChanged = onDocument;
+  const recentFiles = session?.recent;
   recent = Array.isArray(recentFiles) ? recentFiles.filter((p) => typeof p === 'string').slice(0, RECENT_MAX) : [];
+  explorerSession.folder = session?.folder;
+  explorerSession.explorerWidth = session?.explorerWidth;
   setDirty(false, true);
   documentChanged(path);
 }
@@ -68,9 +77,9 @@ async function reload(): Promise<void> {
     offers to reload it; nothing is reloaded on its own. */
 export async function checkDisk(): Promise<void> {
   const p = path;
-  if (!p) return;
+  if (!p || diskChange) return;
   const time = await modified(p);
-  if (p !== path || time === diskTime) return;
+  if (p !== path || diskChange || time === diskTime) return;
   diskTime = time;
   conflict = true;
   const name = baseName(p);
@@ -86,7 +95,7 @@ export const autosave = (): Promise<boolean> | false => path !== null && dirty &
 export function saveSession(): Promise<void> {
   const cursor = editor.view.state.selection.main.head;
   // A failed write only loses the cursor position, so it isn't worth a notice.
-  return invoke<void>('save_session', { session: { lastFile: path, cursor, recent } }).catch(console.warn);
+  return invoke<void>('save_session', { session: { lastFile: path, cursor, recent, ...explorerSession } }).catch(console.warn);
 }
 
 export const recentFiles = (): readonly string[] => recent;
@@ -98,6 +107,18 @@ export function clearRecent(): void {
 
 function remember(p: string | null): void {
   if (p) recent = [p, ...recent.filter((other) => other !== p)].slice(0, RECENT_MAX);
+}
+
+/** Updates paths after a disk rename without reloading the document. */
+export function followRename(move: (old: string) => string): void {
+  recent = [...new Set(recent.map(move))];
+  const next = path && move(path);
+  if (next !== path) {
+    path = next;
+    setDirty(dirty, true);
+    documentChanged(path);
+  }
+  void saveSession();
 }
 
 function show(text: string, cursor: number, p: string | null): void {
@@ -155,9 +176,20 @@ export async function openFile(p?: string, { cursor = 0, quiet = false, create =
   }
 }
 
+/** A save queued during an explorer rename must use the renamed path. */
+export function changeFiles<T>(run: () => Promise<T>): Promise<T> {
+  const next = diskChange ? diskChange.then(run, run) : run();
+  diskChange = next;
+  const clear = () => { if (diskChange === next) diskChange = undefined; };
+  void next.then(clear, clear);
+  return next;
+}
+
 /** Saves the document, asking for a path when it has none or `as` is set.
     Returns false when the user cancels or the write fails. */
-export async function saveFile(as = false): Promise<boolean> {
+export const saveFile = (as = false): Promise<boolean> => changeFiles(() => writeFile(as));
+
+async function writeFile(as: boolean): Promise<boolean> {
   let target = path;
   if (as || !target) {
     target = await save({ defaultPath: path ?? 'Untitled.md' });
@@ -177,6 +209,6 @@ export async function saveFile(as = false): Promise<boolean> {
   setDirty(editor.view.state.doc !== doc, true);
   void saveSession();
   await synced(target);
-  if (moved) documentChanged(path);
+  if (moved) documentChanged(path, true);
   return true;
 }

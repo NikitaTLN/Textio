@@ -1,5 +1,6 @@
 mod cli;
 mod config;
+mod explorer;
 mod fonts;
 
 use serde_json::Value;
@@ -290,6 +291,11 @@ pub fn run(started: Instant) {
             write_file,
             file_modified,
             is_file,
+            explorer::explorer_list,
+            explorer::explorer_walk,
+            explorer::explorer_create_file,
+            explorer::explorer_create_folder,
+            explorer::explorer_rename,
             save_session,
             save_settings,
             list_fonts,

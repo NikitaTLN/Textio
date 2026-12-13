@@ -7,7 +7,7 @@ global or personal agent instructions where they differ.
 
 A very lightweight, fast, calm ("zen") desktop editor for Markdown and other
 Markdown-like formats. It opens to a page of text and nothing else. The preview,
-settings, themes, and font pickers appear only when called up.
+settings, themes, font pickers, and file explorer appear only when called up.
 
 The goals, in order. When a feature conflicts with one, the goal wins:
 
@@ -52,7 +52,7 @@ Where the build differs from the brief, on the owner's instruction:
   no fs plugin, and it survives editors that save by replacing the file.
 - **One button on screen.** A small button in the top right corner switches
   between edit and view: an eye in the editor, code brackets in the view. It
-  is the only visible control, the owner asked for it, and the `modeButton`
+  is the only control on the default writing page. The `modeButton`
   setting hides it. Don't add others without an explicit ask.
 - **Sixteen built-in themes**, not four: Paper, Ink, Sepia, and Contrast; Mist,
   Meadow, Blossom, Night, Forest, and Dusk; and, in light and dark, Claude,
@@ -67,6 +67,11 @@ Where the build differs from the brief, on the owner's instruction:
   Textio knows (relative to the document, absolute, or `file://`) opens it in a
   new window, in the view. Other local files show a notice and stay closed; a
   link to the open document scrolls to its fragment (`src/links.ts`).
+- **File explorer.** At the owner's request, `Ctrl+Shift+E` opens and closes a
+  folder tree for browsing, filtering, creating, and renaming files and
+  folders. It stays hidden until called up and loads on first use. It has no
+  watcher or delete action. The `explorerFilter` setting hides its filter
+  field.
 
 ## Hard rules
 
@@ -80,8 +85,8 @@ Where the build differs from the brief, on the owner's instruction:
 
   A change that breaks a budget doesn't merge.
 - **Lazy by default.** Only the editor and the current theme load at start.
-  Renderers, highlighting, KaTeX, settings, the theme editor, the font list, and
-  the command palette load on first use.
+  Renderers, highlighting, KaTeX, settings, the theme editor, the font list,
+  the command palette, and the file explorer load on first use.
 - **No UI framework, no CSS framework, no bundled fonts.** Plain TypeScript, DOM,
   and CSS custom properties.
 - **Sanitize** all rendered output with DOMPurify before it reaches the DOM.
@@ -90,7 +95,7 @@ Where the build differs from the brief, on the owner's instruction:
   Never hand a local file to another program, so a click can't start one.
 - **Dependencies:** check the size and that the project is maintained before you
   add one. Prefer the smaller option, or none. Say in the PR why it's needed.
-- **Out of scope:** tabs, a file tree or sidebar, a toolbar, a menu bar,
+- **Out of scope:** tabs, additional sidebars, a toolbar, a menu bar,
   WYSIWYG, plugins, cloud sync, collaboration, diagrams, git integration, an
   update checker, telemetry, and AI features. Don't add them without an
   explicit ask.
@@ -111,7 +116,7 @@ Layout:
 | `src/formats/` | One renderer per format for the view, plus `registry.ts` |
 | `src/modes/` | The editor's syntax highlighting, one file per format |
 | `src/themes/` | The built-in themes as JSON files |
-| `src-tauri/` | Rust: start-up, settings and theme loading, the font list, the command line |
+| `src-tauri/` | Rust: start-up, settings and theme loading, the font list, the command line, and the file explorer (`explorer.rs`) |
 | `scripts/` | The bundle-size and start-time checks |
 | `samples/` | One sample document per format |
 | `dev.html` | The frontend in a plain browser with a fake Rust side |
