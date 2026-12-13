@@ -6,7 +6,8 @@ tags: [markdown, sample]
 # Markdown sample
 
 A paragraph with *emphasis*, **strong text**, ~~strikethrough~~, `inline code`,
-a [link](https://commonmark.org), and an autolink: https://example.com.
+a [link](https://commonmark.org), an autolink: https://example.com, and a
+[local link](sample.txt) that opens another sample in a new window.
 
 ## Lists
 

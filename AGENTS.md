@@ -63,6 +63,10 @@ Where the build differs from the brief, on the owner's instruction:
   Linux after them (`systemFonts` in `src/settings.ts`).
 - **Vim keys** are a setting (`vimKeys`, off by default), toggled from the
   command palette. `:w`, `:q`, and `:wq` work.
+- **Local links open in Textio.** In the view, a link to a file in a format
+  Textio knows (relative to the document, absolute, or `file://`) opens it in a
+  new window, in the view. Other local files show a notice and stay closed; a
+  link to the open document scrolls to its fragment (`src/links.ts`).
 - **File explorer.** At the owner's request, `Ctrl+Shift+E` opens and closes a
   folder tree for browsing, filtering, creating, and renaming files and
   folders. It stays hidden until called up and loads on first use. It has no
@@ -86,7 +90,9 @@ Where the build differs from the brief, on the owner's instruction:
 - **No UI framework, no CSS framework, no bundled fonts.** Plain TypeScript, DOM,
   and CSS custom properties.
 - **Sanitize** all rendered output with DOMPurify before it reaches the DOM.
-  Links open in the system browser, never inside the app.
+  Links never open inside the window: web and mail links go to the system
+  browser, and links to documents Textio knows open in a new Textio window.
+  Never hand a local file to another program, so a click can't start one.
 - **Dependencies:** check the size and that the project is maintained before you
   add one. Prefer the smaller option, or none. Say in the PR why it's needed.
 - **Out of scope:** tabs, additional sidebars, a toolbar, a menu bar,

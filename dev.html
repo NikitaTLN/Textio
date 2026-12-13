@@ -95,6 +95,11 @@
           }
           // Set window.mtime in the console to play another program changing the file.
           if (cmd === 'file_modified') return window.mtime ?? 1;
+          // The dev server answers a missing file with the app's page, so that counts as missing.
+          if (cmd === 'is_file') {
+            const res = await fetch(args.path, { method: 'HEAD' });
+            return res.ok && !res.headers.get('content-type')?.includes('text/html');
+          }
           // Set window.saveTo to a path to play the user picking one in a save dialog.
           if (cmd === 'plugin:dialog|save') return window.saveTo ?? null;
           if (cmd === 'list_fonts') {

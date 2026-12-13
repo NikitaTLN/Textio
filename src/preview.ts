@@ -1,7 +1,11 @@
+import { invoke } from '@tauri-apps/api/core';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { Editor } from './editor';
+import { currentPath } from './files';
 import { escapeHtml, type Format, type RenderOptions } from './formats/registry';
 import { highlightCode } from './highlight';
+import { linkTarget } from './links';
+import { notice } from './notice';
 import './preview.css';
 import { sanitize } from './sanitize';
 
@@ -46,6 +50,29 @@ export function leaveView(keepPosition = true): void {
   source.editor.view.focus();
 }
 
+/** Links never open inside the window: links within the document scroll to
+    their target, web links go to the system browser, and documents Textio
+    knows open in a new Textio window. Nothing is handed to another program. */
+async function follow(href: string): Promise<void> {
+  const link = linkTarget(href, currentPath());
+  if (link.to === 'here') {
+    if (!link.id) return;
+    const id = CSS.escape(link.id);
+    pane?.querySelector(`#${id}, [name="${id}"]`)?.scrollIntoView();
+  } else if (link.to === 'web') {
+    void openUrl(link.url);
+  } else if (link.to === 'file') {
+    // Checked first, because opening a path that isn't there starts a new file.
+    if (await invoke<boolean>('is_file', { path: link.path }).catch(() => false)) {
+      void invoke('new_window', { request: { path: link.path, view: true } satisfies OpenRequest });
+    } else {
+      notice(`Can't open ${href}: there is no such file.`);
+    }
+  } else if (link.why) {
+    notice(link.why);
+  }
+}
+
 function create(): HTMLElement {
   const el = document.createElement('article');
   el.id = 'preview';
@@ -54,18 +81,11 @@ function create(): HTMLElement {
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') leaveView();
   });
-  // Links never open inside the app: web links go to the system browser, and
-  // links within the document scroll to their target.
   el.addEventListener('click', (e) => {
     const href = (e.target as Element).closest('a')?.getAttribute('href');
     if (href == null) return;
     e.preventDefault();
-    if (href.startsWith('#')) {
-      const id = CSS.escape(decodeURIComponent(href.slice(1)));
-      el.querySelector(`#${id}, [name="${id}"]`)?.scrollIntoView();
-    } else if (/^(?:https?|mailto):/i.test(href)) {
-      void openUrl(href);
-    }
+    void follow(href);
   });
   document.body.append(el);
   return el;

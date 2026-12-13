@@ -157,7 +157,8 @@ function greet(name) {
 exports[`Markdown > renders its sample 1`] = `
 "<h1>Markdown sample</h1>
 <p>A paragraph with <em>emphasis</em>, <strong>strong text</strong>, <s>strikethrough</s>, <code>inline code</code>,
-a <a href="https://commonmark.org">link</a>, and an autolink: <a href="https://example.com">https://example.com</a>.</p>
+a <a href="https://commonmark.org">link</a>, an autolink: <a href="https://example.com">https://example.com</a>, and a
+<a href="sample.txt">local link</a> that opens another sample in a new window.</p>
 <h2>Lists</h2>
 <ul>
 <li>
