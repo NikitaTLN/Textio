@@ -176,3 +176,18 @@ test('late walks cannot overwrite results after changing the query or root', asy
   press('Escape');
   expect(row('browse.md')).toBeTruthy();
 });
+
+const rootName = () => document.querySelector('#explorer header .explorer-label')?.textContent;
+
+test('the explorer opens on the folder used last when the open file is inside it', async () => {
+  current = entry.path;
+  await explorer.toggleExplorer();
+  expect(rootName()).toBe('root');
+});
+
+test("the explorer opens on the open file's folder when that file is outside the folder used last", async () => {
+  current = '/elsewhere/note.md';
+  await explorer.toggleExplorer();
+  expect(rootName()).toBe('elsewhere');
+  expect(explorerSession.folder).toBe('/elsewhere');
+});

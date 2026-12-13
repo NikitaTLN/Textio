@@ -187,139 +187,32 @@ pub fn explorer_create_folder(folder: String, name: String) -> Result<PathBuf, S
     Ok(path)
 }
 
-// std::fs::rename can replace a destination created after an existence check.
-#[cfg(any(target_os = "macos", all(target_os = "linux", target_env = "gnu")))]
-fn rename_exclusive(from: &Path, to: &Path) -> io::Result<()> {
-    use std::ffi::{c_char, c_int, c_uint, CString};
-    use std::os::unix::ffi::OsStrExt;
-    let from = CString::new(from.as_os_str().as_bytes())?;
-    let to = CString::new(to.as_os_str().as_bytes())?;
-    #[cfg(target_os = "macos")]
-    let status = {
-        extern "C" {
-            fn renamex_np(from: *const c_char, to: *const c_char, flags: c_uint) -> c_int;
-        }
-        const RENAME_EXCL: c_uint = 4;
-        // Both arguments are live, NUL-terminated paths.
-        unsafe { renamex_np(from.as_ptr(), to.as_ptr(), RENAME_EXCL) }
-    };
-    #[cfg(target_os = "linux")]
-    let status = {
-        extern "C" {
-            fn renameat2(
-                from_dir: c_int,
-                from: *const c_char,
-                to_dir: c_int,
-                to: *const c_char,
-                flags: c_uint,
-            ) -> c_int;
-        }
-        const AT_FDCWD: c_int = -100;
-        const RENAME_NOREPLACE: c_uint = 1;
-        // Both arguments are live, NUL-terminated paths.
-        unsafe {
-            renameat2(
-                AT_FDCWD,
-                from.as_ptr(),
-                AT_FDCWD,
-                to.as_ptr(),
-                RENAME_NOREPLACE,
-            )
-        }
-    };
-    if status == 0 {
-        Ok(())
-    } else {
-        Err(io::Error::last_os_error())
-    }
-}
-
-#[cfg(windows)]
-fn rename_exclusive(from: &Path, to: &Path) -> io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn MoveFileExW(from: *const u16, to: *const u16, flags: u32) -> i32;
-    }
-    let parent = fs::canonicalize(from.parent().expect("a validated child has a parent"))?;
-    let wide = |path: &Path| {
-        let path = parent.join(path.file_name().expect("a validated child has a name"));
-        path.as_os_str()
-            .encode_wide()
-            .chain([0])
-            .collect::<Vec<_>>()
-    };
-    // Both arguments are NUL-terminated paths, without MOVEFILE_REPLACE_EXISTING.
-    let status = unsafe { MoveFileExW(wide(from).as_ptr(), wide(to).as_ptr(), 0) };
-    if status != 0 {
-        Ok(())
-    } else {
-        Err(io::Error::last_os_error())
-    }
-}
-
-#[cfg(not(any(
-    windows,
-    target_os = "macos",
-    all(target_os = "linux", target_env = "gnu")
-)))]
-fn rename_exclusive(_from: &Path, _to: &Path) -> io::Result<()> {
-    Err(io::Error::new(
-        ErrorKind::Unsupported,
-        "This platform doesn't support renaming without replacement.",
-    ))
+/// Whether the folder has an entry spelled exactly `name`. Asking the disk
+/// can't tell: where letter case is ignored, a new spelling of an entry
+/// "exists" as the entry itself.
+fn spelled(folder: &Path, name: &str) -> io::Result<bool> {
+    Ok(fs::read_dir(folder)?
+        .flatten()
+        .any(|entry| entry.file_name() == name))
 }
 
 #[tauri::command(async)]
 pub fn explorer_rename(folder: String, old_name: String, name: String) -> Result<PathBuf, String> {
     let from = child(&folder, &old_name)?;
     let to = child(&folder, &name)?;
-    if from != to {
-        if let Err(err) = rename_exclusive(&from, &to) {
-            if err.kind() != ErrorKind::AlreadyExists
-                || old_name.to_lowercase() != name.to_lowercase()
-            {
-                return Err(file_error(err));
-            }
-            rename_case(&from, &to, &old_name, &name)?;
-        }
+    if from == to {
+        return Ok(to);
     }
+    let taken = if old_name.to_lowercase() == name.to_lowercase() {
+        spelled(Path::new(&folder), &name).map_err(file_error)?
+    } else {
+        to.symlink_metadata().is_ok()
+    };
+    if taken {
+        return Err("That name already exists.".into());
+    }
+    fs::rename(&from, &to).map_err(file_error)?;
     Ok(to)
-}
-
-// Some filesystems reject an exclusive rename to a second spelling of the
-// same entry. Keep both legs exclusive, including any rollback.
-fn rename_case(from: &Path, to: &Path, old_name: &str, name: &str) -> Result<(), String> {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let folder = from.parent().expect("a validated child has a parent");
-    let folded = name.to_lowercase();
-    let mut found = false;
-    for entry in fs::read_dir(folder).map_err(file_error)? {
-        let name = entry.map_err(file_error)?.file_name();
-        if name == old_name {
-            found = true;
-        } else if name.to_string_lossy().to_lowercase() == folded {
-            return Err("That name already exists.".into());
-        }
-    }
-    if !found {
-        return Err("The original name no longer exists.".into());
-    }
-    let serial = NEXT.fetch_add(1, Ordering::Relaxed);
-    let temporary = folder.join(format!(".textio-rename-{}-{serial}", std::process::id()));
-    rename_exclusive(from, &temporary).map_err(file_error)?;
-    if let Err(err) = rename_exclusive(&temporary, to) {
-        if rename_exclusive(&temporary, from).is_err() {
-            return Err(format!(
-                "{} The original is at {}.",
-                file_error(err),
-                temporary.display()
-            ));
-        }
-        return Err(file_error(err));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

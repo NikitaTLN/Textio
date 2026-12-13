@@ -144,8 +144,8 @@ body.exploring:has(#status:not([hidden])) #explorer {
   cursor: pointer;
 }
 
-.explorer-row[role='treeitem']:hover {
-  background: var(--selection);
+.explorer-row[role='treeitem']:not([aria-selected='true']):hover {
+  background: color-mix(in srgb, var(--selection) 45%, transparent);
 }
 
 .explorer-row[aria-current='true'] {
@@ -155,6 +155,10 @@ body.exploring:has(#status:not([hidden])) #explorer {
 .explorer-chevron {
   flex: 0 0 10px;
   text-align: center;
+}
+
+.explorer-row[aria-expanded='true'] .explorer-chevron {
+  transform: rotate(90deg);
 }
 
 .explorer-folder {

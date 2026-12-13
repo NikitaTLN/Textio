@@ -239,7 +239,8 @@ class Explorer {
       const turn = ++this.rootRequest;
       const path = currentPath();
       const saved = explorerSession.folder;
-      const folder = typeof saved === 'string' && saved ? saved : path && await parentOf(path);
+      // The folder used last, unless the open file lives somewhere else.
+      const folder = typeof saved === 'string' && saved && (!path || under(path, saved)) ? saved : path && await parentOf(path);
       if (folder && turn === this.rootRequest) await this.setRoot(folder);
     } else if (reopening) await this.refresh();
   }
@@ -471,7 +472,7 @@ class Explorer {
       if (isOpen) node.setAttribute('aria-current', 'true');
       if (!entry.directory && !supported.has(fileExtension(entry.name))) node.classList.add('explorer-muted');
       const marker = el('span', { className: 'explorer-chevron', ariaHidden: 'true' });
-      if (entry.directory) marker.textContent = this.expanded.has(entry.path) ? '⌄' : '›';
+      if (entry.directory) marker.textContent = '›';
       node.append(marker, el('span', { className: 'explorer-label' }, entry.name));
       if (row.folder) node.append(el('small', { className: 'explorer-folder' }, row.folder));
       this.place(node, index, row.level);
