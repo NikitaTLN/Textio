@@ -80,7 +80,8 @@ export const sections: { title: string; rows: Row[] }[] = [
     title: 'Files',
     rows: [
       { key: 'defaultFormat', label: 'Format of new documents', kind: 'choice', options: formats.map((f) => [f.id, f.name]) },
-      { key: 'explorerHidden', label: 'Show hidden files', kind: 'toggle' },
+      { key: 'explorerHidden', label: 'Show hidden files in the file explorer', kind: 'toggle' },
+      { key: 'explorerFilter', label: 'Filter field in the file explorer', kind: 'toggle' },
       { key: 'autosave', label: 'Save automatically', kind: 'toggle' },
       { key: 'autosaveDelay', label: 'Save after a pause of', kind: 'number', min: 0.5, max: 60, step: 0.5, unit: 'seconds' },
     ],

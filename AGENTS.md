@@ -63,10 +63,11 @@ Where the build differs from the brief, on the owner's instruction:
   Linux after them (`systemFonts` in `src/settings.ts`).
 - **Vim keys** are a setting (`vimKeys`, off by default), toggled from the
   command palette. `:w`, `:q`, and `:wq` work.
-- **File explorer.** At the owner's request, `Ctrl+Shift+E` opens a folder tree
-  for browsing, filtering, creating, and renaming files and folders. It stays
-  hidden until called up and loads on first use. It has no watcher or delete
-  action.
+- **File explorer.** At the owner's request, `Ctrl+Shift+E` opens and closes a
+  folder tree for browsing, filtering, creating, and renaming files and
+  folders. It stays hidden until called up and loads on first use. It has no
+  watcher or delete action. The `explorerFilter` setting hides its filter
+  field.
 
 ## Hard rules
 

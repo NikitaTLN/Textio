@@ -257,7 +257,7 @@ onSettingChange((key) => {
   else if (key === 'focusMode' || key === 'typewriter') void applyWriting();
   else if (key === 'autosave' && settings().autosave) void autosave();
   else if (key === 'statusLine') void showStatus();
-  else if (key === 'explorerHidden') void explorer?.refreshExplorer();
+  else if (key === 'explorerHidden' || key === 'explorerFilter') void explorer?.refreshExplorer();
   else if (key === 'modeButton') modeButton.hidden = !settings().modeButton;
   else if (key === 'math' || key === 'showFrontMatter') void preview?.refreshView(true);
   else if (key === 'defaultFormat' && currentPath() === null) void setFormat(formatOf(null));

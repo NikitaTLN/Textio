@@ -5,6 +5,7 @@ import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { el, restoreFocus } from './dom';
 import { baseName, changeFiles, currentPath, explorerSession, followRename, openFile, saveSession } from './files';
 import { formatFor, formats } from './formats/registry';
+import { keyLabel } from './keys';
 import { notice } from './notice';
 import { settings } from './settings';
 import './explorer.css';
@@ -119,7 +120,8 @@ function documentFocus(): void {
 class Explorer {
   private title = el('span', { className: 'explorer-label' });
   private up = el('button', { type: 'button', textContent: '↑', ariaLabel: 'Go to parent folder', title: 'Go to parent folder' });
-  private header = el('header', {}, this.title, this.up);
+  private shut = el('button', { type: 'button', textContent: '×', ariaLabel: 'Close File Explorer', title: `Close (${keyLabel('Mod-Shift-e')})` });
+  private header = el('header', {}, this.title, this.up, this.shut);
   private emptyButton = el('button', { type: 'button', textContent: 'Open Folder…' });
   private empty = el('div', { className: 'explorer-empty' }, 'Choose a folder to explore.', this.emptyButton);
   private filter = el('input', { placeholder: 'Filter files', spellcheck: false, ariaLabel: 'Filter files', role: 'combobox' });
@@ -169,6 +171,7 @@ class Explorer {
     };
     this.emptyButton.onclick = () => void openFolder();
     this.up.onclick = () => { if (this.parent) void this.setRoot(this.parent); };
+    this.shut.onclick = () => this.close();
     this.tree.onmousedown = (e) => {
       if (e.button === 0 && this.rowAt(e.target)) e.preventDefault();
     };
@@ -211,7 +214,8 @@ class Explorer {
   }
 
   private focus(): void {
-    (this.root ? this.filter : this.emptyButton).focus({ preventScroll: true });
+    const list = settings().explorerFilter ? this.filter : this.tree;
+    (this.root ? list : this.emptyButton).focus({ preventScroll: true });
   }
 
   private close(): void {
@@ -224,7 +228,7 @@ class Explorer {
   }
 
   async toggle(): Promise<void> {
-    if (!this.panel.hidden && this.panel.contains(document.activeElement)) this.close();
+    if (!this.panel.hidden) this.close();
     else await this.show();
   }
 
@@ -302,6 +306,10 @@ class Explorer {
     const turn = ++this.revision;
     this.pending.clear();
     this.walk = this.files = undefined;
+    if (!settings().explorerFilter) {
+      this.filter.value = '';
+      if (document.activeElement === this.filter) this.tree.focus({ preventScroll: true });
+    }
     const search = this.search(false);
     await this.listExpanded(this.root, true);
     if (turn === this.revision) {
@@ -417,7 +425,8 @@ class Explorer {
   }
 
   private rebuild(): void {
-    this.header.hidden = this.filter.hidden = this.tree.hidden = !this.root;
+    this.header.hidden = this.tree.hidden = !this.root;
+    this.filter.hidden = !this.root || !settings().explorerFilter;
     this.empty.hidden = !!this.root;
     this.filter.setAttribute('aria-expanded', String(!!this.root));
     this.title.textContent = this.root ? baseName(this.root.replace(/[\\/]$/, '')) || this.root : '';
@@ -565,7 +574,7 @@ class Explorer {
       const anchor = (selected && document.getElementById(`explorer-row-${index}`)) || this.title;
       const bounds = anchor.getBoundingClientRect();
       this.openMenu(selected, bounds.left + 12, bounds.bottom);
-    } else if (e.target === this.tree && !mod(e) && !e.altKey && e.key.length === 1) {
+    } else if (e.target === this.tree && settings().explorerFilter && !mod(e) && !e.altKey && e.key.length === 1) {
       this.focus();
       if (this.root) {
         this.filter.setRangeText(e.key, this.filter.selectionStart ?? 0, this.filter.selectionEnd ?? 0, 'end');

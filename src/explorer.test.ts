@@ -134,8 +134,7 @@ test('arrows select and expand, and Enter opens a file without closing the explo
   await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('.cm-content')));
   expect(openFile).toHaveBeenCalledWith(first.path);
   expect(document.querySelector('#explorer')?.hasAttribute('hidden')).toBe(false);
-  await explorer.toggleExplorer();
-  expect(document.activeElement).toBe(filter());
+  filter().focus();
   press('Escape');
   expect(document.querySelector('#explorer')?.hasAttribute('hidden')).toBe(true);
 });
@@ -190,4 +189,23 @@ test("the explorer opens on the open file's folder when that file is outside the
   await explorer.toggleExplorer();
   expect(rootName()).toBe('elsewhere');
   expect(explorerSession.folder).toBe('/elsewhere');
+});
+
+test('the shortcut closes the explorer wherever the keyboard is', async () => {
+  await explorer.toggleExplorer();
+  document.querySelector<HTMLElement>('.cm-content')!.focus();
+  await explorer.toggleExplorer();
+  expect(document.querySelector<HTMLElement>('#explorer')!.hidden).toBe(true);
+});
+
+test('without the filter field the tree takes the keys', async () => {
+  (await import('./settings')).setSettings({ explorerFilter: false });
+  await explorer.toggleExplorer();
+  expect(filter().hidden).toBe(true);
+  expect(document.activeElement?.getAttribute('role')).toBe('tree');
+  const before = selected();
+  press('ArrowDown');
+  expect(selected()).not.toBe(before);
+  press('x');
+  expect(filter().value).toBe('');
 });

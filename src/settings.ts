@@ -61,6 +61,8 @@ export interface Settings {
   /** How long after the last change autosave waits, in seconds. */
   autosaveDelay: number;
   explorerHidden: boolean;
+  /** The filter field at the top of the file explorer. */
+  explorerFilter: boolean;
 }
 
 export const defaults: Settings = {
@@ -102,6 +104,7 @@ export const defaults: Settings = {
   autosave: false,
   autosaveDelay: 2,
   explorerHidden: false,
+  explorerFilter: true,
 };
 
 const isString = (v: unknown) => typeof v === 'string';
@@ -150,6 +153,7 @@ export const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
   autosave: isBoolean,
   autosaveDelay: inRange(0.5, 60),
   explorerHidden: isBoolean,
+  explorerFilter: isBoolean,
 };
 
 type Raw = Record<string, unknown>;

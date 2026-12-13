@@ -35,7 +35,7 @@ then look for **Open Anyway** under **System Settings → Privacy & Security**.
    Press `Esc` or `Ctrl+E` to return to the editor.
 3. Press `Ctrl+K` to search the command palette. Open **Settings** with `Ctrl+,`
    to change the theme, fonts, or writing layout.
-4. Press `Ctrl+Shift+E` to open the file explorer. Choose **Open Folder…** in
+4. Press `Ctrl+Shift+E` to open or close the file explorer. Choose **Open Folder…** in
    the command palette to browse a different folder.
 
 | Edit in the Ink theme | Read in the Paper theme |
@@ -92,7 +92,8 @@ On macOS, use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
   files in the command palette, and asks before closing with unsaved changes.
   The file explorer stays beside the document while you browse and filter a
   folder, open files, or create and rename files and folders. Turn on
-  **Show hidden files** in Settings to include hidden entries.
+  **Show hidden files** in Settings to include hidden entries, or turn off the
+  filter field to keep only the tree.
   Optional autosave saves files you’ve already named and pauses if the file
   changes on disk. A notice lets you reload it. Choose **Export as HTML…** to
   save the rendered document with the current theme and font settings.

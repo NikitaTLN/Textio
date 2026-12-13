@@ -43,9 +43,12 @@ body.exploring:has(#status:not([hidden])) #explorer {
 #explorer header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 10px 4px 12px;
+  gap: 2px;
+  padding: 9px 8px 4px 12px;
+}
+
+#explorer header .explorer-label {
+  flex: 1;
 }
 
 .explorer-label,
@@ -146,6 +149,15 @@ body.exploring:has(#status:not([hidden])) #explorer {
 
 .explorer-row[role='treeitem']:not([aria-selected='true']):hover {
   background: color-mix(in srgb, var(--selection) 45%, transparent);
+}
+
+/* Without the filter field, this is what shows the tree has the keyboard. */
+#explorer-tree:focus {
+  outline: none;
+}
+
+#explorer-tree:focus .explorer-row[aria-selected='true'] {
+  box-shadow: inset 2px 0 var(--accent);
 }
 
 .explorer-row[aria-current='true'] {
