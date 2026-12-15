@@ -127,6 +127,62 @@ body.viewing > #editor {
   margin-bottom: 0;
 }
 
+:where(body) > #preview mark {
+  padding: 0.05em 0.12em;
+  border-radius: 3px;
+  background: color-mix(in srgb, #ffd000 30%, transparent);
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+:where(body) > #preview .callout {
+  --kind: var(--accent);
+  margin-block: 0 1em;
+  padding: 0.7em 1em;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--kind) 9%, transparent);
+}
+
+:where(body) > #preview .callout > .callout-title {
+  margin-block: 0;
+  /* A little of the text color keeps it readable on its own tint. */
+  color: color-mix(in srgb, var(--kind) 85%, var(--preview-text));
+  font-weight: 600;
+}
+
+:where(body) > #preview .callout > summary {
+  cursor: pointer;
+}
+
+:where(body) > #preview .callout > .callout-title + * {
+  margin-top: 0.35em;
+}
+
+:where(body) > #preview .callout > :last-child {
+  margin-bottom: 0;
+}
+
+:where(body) > #preview .callout:is([data-kind='tip'], [data-kind='hint'], [data-kind='success'], [data-kind='check'], [data-kind='done']) {
+  --kind: var(--code-string);
+}
+
+:where(body) > #preview .callout:is([data-kind='question'], [data-kind='help'], [data-kind='faq'], [data-kind='warning'], [data-kind='attention']) {
+  --kind: var(--code-number);
+}
+
+:where(body) > #preview .callout:is([data-kind='danger'], [data-kind='error'], [data-kind='bug'], [data-kind='failure'], [data-kind='fail'], [data-kind='missing'], [data-kind='caution'], [data-kind='important']) {
+  --kind: var(--code-keyword);
+}
+
+:where(body) > #preview .callout:is([data-kind='abstract'], [data-kind='summary'], [data-kind='tldr'], [data-kind='example']) {
+  --kind: var(--code-type);
+}
+
+:where(body) > #preview .callout:is([data-kind='quote'], [data-kind='cite']) {
+  --kind: var(--text-muted);
+}
+
 :where(body) > #preview :is(code, kbd, samp, pre) {
   font-family: var(--editor-font);
   font-size: 0.88em;
