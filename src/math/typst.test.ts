@@ -112,6 +112,7 @@ test.each([
   ['/ 2', 'unexpected /'],
   ['sqrt()', 'missing argument: radicand'],
   ['frac(a)', 'missing argument: denom'],
+  ['root(a)', 'missing argument: radicand'],
   ['abs(a, b)', 'unexpected argument'],
   ['"open', 'unclosed string'],
   ['vec(a', 'unclosed delimiter'],
@@ -132,4 +133,19 @@ test('a formula nested thousands deep throws at worst', () => {
       expect(error).toBeInstanceOf(Error);
     }
   }
+});
+
+test('a short formula cannot fill the memory', () => {
+  const lines = '\\ '.repeat(1250), marks = '& '.repeat(1250), commas = ', '.repeat(1250), rows = '; '.repeat(1250);
+  expect(renderTypst(`a ${lines}a ${marks}`, true).length).toBeLessThan(1_000_000);
+  for (const matrix of [`mat(a ${commas}${rows})`, `mat(a ${marks}${rows})`]) {
+    expect(() => renderTypst(matrix, true)).toThrow('the matrix is too large');
+  }
+  expect(renderTypst('x primes(#90000000)', true).length).toBeLessThan(1000);
+});
+
+test('short rows in a matrix are filled up', () => {
+  const page = document.createElement('div');
+  page.innerHTML = renderTypst('mat(1, 2; 3)', true);
+  expect(Array.from(page.querySelectorAll('mtr'), (line) => line.querySelectorAll('mtd').length)).toEqual([2, 2]);
 });

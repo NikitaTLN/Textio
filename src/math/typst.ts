@@ -164,12 +164,11 @@ function layout(items: Item[], style: Style, closed = false): string[] {
     else lines.at(-1)!.push(item);
   }
   const cells = lines.map(columns);
-  const width = Math.max(...cells.map((line) => line.length));
   // A table shrinks what is in it, so each cell asks for its size back.
-  const cell = (parts: string[] = []) =>
+  const cell = (parts: string[]) =>
     `<mtd><mstyle displaystyle="${style.size === BLOCK}" scriptlevel="${Math.max(0, style.size - INLINE)}">${parts.join('')}</mstyle></mtd>`;
-  return [`<mtable class="math-lines${width > 1 ? ' math-aligned' : ''}">${
-    cells.map((line) => row(Array.from({ length: width }, (_, i) => cell(line[i])))).join('')}</mtable>`];
+  return [`<mtable class="math-lines${cells.some((line) => line.length > 1) ? ' math-aligned' : ''}">${
+    cells.map((line) => row(line.map(cell))).join('')}</mtable>`];
 }
 
 const group = (parts: string[]) => (parts.length === 1 ? parts[0]! : `<mrow>${parts.join('')}</mrow>`);
@@ -366,18 +365,20 @@ function table(kind: string, rows: Node[][], open: string, close: string, lines:
     draw(style) {
       const inner = inFraction(style);
       const width = Math.max(0, ...rows.map((cells) => cells.length));
-      const cells = rows.map((nodes) => Array.from({ length: width }, (_, i) => columns(arrange(nodes[i]?.draw(inner) ?? [], false).filter((item) => item.type !== 'break'))));
+      const cells = rows.map((nodes) => nodes.map((node) => columns(arrange(node.draw(inner), false).filter((item) => item.type !== 'break'))));
       // `&` inside a cell makes columns of its own, as many in every row.
-      const parts = Array.from({ length: width }, (_, i) => Math.max(...cells.map((line) => line[i]!.length)));
+      const parts = Array.from({ length: width }, (_, i) => Math.max(...cells.map((line) => line[i]?.length ?? 1)));
+      // A few signs can ask for millions of empty cells.
+      if (rows.length * parts.reduce((sum, n) => sum + n, 0) > 10_000) throw new Error('the matrix is too large');
       const at = (offsets: number[], count: number, i: number) => offsets.some((n) => (n < 0 ? n + count : n) === i);
-      const html = cells.map((line, r) => row(line.flatMap((cell, c) => Array.from({ length: parts[c]! }, (_, i) => {
+      const html = cells.map((line, r) => row(parts.flatMap((count, c) => Array.from({ length: count }, (_, i) => {
         const names = [
-          parts[c]! > 1 && (i % 2 ? 'math-left' : 'math-right'),
+          count > 1 && (i % 2 ? 'math-left' : 'math-right'),
           i > 0 && 'math-joined',
           i === 0 && c > 0 && at(lines.vline, width, c) && 'math-vline',
           r > 0 && at(lines.hline, rows.length, r) && 'math-hline',
         ].filter(Boolean).join(' ');
-        return `<mtd${names && ` class="${names}"`}>${cell[i]?.join('') ?? ''}</mtd>`;
+        return `<mtd${names && ` class="${names}"`}>${line[c]?.[i]?.join('') ?? ''}</mtd>`;
       }))));
       return [fenced(open, `<mtable class="${kind}">${html.join('')}</mtable>`, close, style)];
     },
@@ -482,7 +483,7 @@ const functions: Record<string, (args: Args) => Node> = {
     return { draw: (style) => [fenced('(', element(body, style), ')', style)] };
   },
   sqrt: (args) => root(argument(args, 'radicand')),
-  root: (args) => (args.all[1] ? root(argument(args, 'radicand', 1), args.all[0]) : root(argument(args, 'radicand'))),
+  root: (args) => root(argument(args, 'radicand', 1), args.all[0]),
   vec: ({ all, named }) =>
     table(aligned('math-cells', named.align), all.map((cell) => [cell]), ...delimiters(named.delim?.value, '(')),
   mat({ rows, named }) {
@@ -503,7 +504,7 @@ const functions: Record<string, (args: Args) => Node> = {
   },
   scripts: relimited(undefined),
   limits: relimited('always'),
-  primes: (args) => primes(Number(argument(args, 'count').value) || 1),
+  primes: (args) => primes(Math.min(100, Number(argument(args, 'count').value) || 1)),
   stretch(args) {
     const body = argument(args);
     return {

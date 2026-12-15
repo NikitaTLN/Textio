@@ -43,6 +43,17 @@ describe('Typst math', () => {
     expect(el.textContent).toContain('from school');
   });
 
+  test('a formula after a price', async () => {
+    const el = await page('The value is $5 ($x$ in the model), or $6 [$y$].');
+    expect(Array.from(el.querySelectorAll('math'), (math) => math.textContent)).toEqual(['x', 'y']);
+    expect(el.textContent).toBe('The value is $5 (x in the model), or $6 [y].\n');
+  });
+
+  test('a mistake in a $$ block inside a sentence says why', async () => {
+    const el = await page('We know $$ sqrt( $$ from class.');
+    expect(el.querySelector('.math-error')?.getAttribute('title')).toBe('Math: unclosed delimiter');
+  });
+
   test('marks that Markdown uses stay part of the formula', async () => {
     const el = await page('$a_1 * b_1 * c$ and $x_(i)$, "$[a](b)$" and $n$th, ${x | x > 0}$');
     expect(count(el, 'math')).toBe(5);
