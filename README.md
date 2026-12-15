@@ -56,12 +56,19 @@ from the **Format** menu on macOS or with **Format: …** in the command palette
 
 | Format | Extensions |
 |---|---|
-| Markdown (CommonMark and GFM, footnotes, front matter, optional math) | `.md`, `.markdown`, `.mdown` |
+| Markdown (CommonMark and GFM, footnotes, front matter, math in Typst or LaTeX) | `.md`, `.markdown`, `.mdown` |
 | AsciiDoc | `.adoc`, `.asciidoc` |
 | Org-mode | `.org` |
 | Djot | `.dj`, `.djot` |
 | Textile | `.textile` |
 | Plain text | `.txt` and other extensions |
+
+### Math
+
+Markdown documents can hold math, written the way [Typst](https://typst.app/docs/reference/math/)
+does it: `$a^2 + b^2 = c^2$` in a line, and `$ sum_(k=1)^n k = (n(n+1))/2 $`,
+with spaces inside the dollar signs, as a block. To write LaTeX instead, or to
+turn math off, choose **Math** in the settings.
 
 ## Shortcuts and settings
 

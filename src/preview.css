@@ -212,8 +212,82 @@ body.viewing > #editor {
 }
 
 :where(body) > #preview .math {
+  display: block;
   overflow-x: auto;
   text-align: center;
+}
+
+/* Only a font made for math can stretch brackets and grow a sum. These ship with
+   macOS, Windows, and Linux. The spacing inside a formula is part of it. */
+:where(body) > #preview math {
+  font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', 'Libertinus Math', 'Noto Sans Math', math, var(--preview-font);
+  letter-spacing: normal;
+  overflow-wrap: normal;
+}
+
+:where(body) > #preview .math-error {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--text-muted);
+  text-underline-offset: 0.2em;
+  cursor: help;
+}
+
+:where(body) > #preview .math-lines mtd {
+  padding: 0.25em 0;
+}
+
+:where(body) > #preview .math-cells mtd {
+  padding: 0.2em 0.25em;
+}
+
+/* Lines meet at each `&`: what is before it ends there, what is after starts there. */
+:where(body) > #preview :is(.math-aligned mtd:nth-child(odd), .math-right mtd, mtd.math-right) {
+  text-align: right;
+}
+
+:where(body) > #preview :is(.math-aligned mtd:nth-child(even), .math-left mtd, mtd.math-left) {
+  text-align: left;
+}
+
+:where(body) > #preview mtd.math-joined {
+  padding-left: 0;
+}
+
+:where(body) > #preview mtd:has(+ .math-joined) {
+  padding-right: 0;
+}
+
+:where(body) > #preview .math-vline {
+  border-left: 1px solid;
+}
+
+:where(body) > #preview .math-hline {
+  border-top: 1px solid;
+}
+
+:where(body) > #preview .math-over {
+  padding-top: 0.12em;
+  border-top: 1px solid;
+}
+
+:where(body) > #preview .math-under {
+  padding-bottom: 0.12em;
+  border-bottom: 1px solid;
+}
+
+:where(body) > #preview :is(.math-strike-up, .math-strike-down) {
+  padding-inline: 0.12em;
+  --up: linear-gradient(to top left, transparent calc(50% - 1px), currentColor 50%, transparent calc(50% + 1px));
+  --down: linear-gradient(to top right, transparent calc(50% - 1px), currentColor 50%, transparent calc(50% + 1px));
+  background: var(--up);
+}
+
+:where(body) > #preview .math-strike-down {
+  background: var(--down);
+}
+
+:where(body) > #preview .math-strike-up.math-strike-down {
+  background: var(--up), var(--down);
 }
 
 :where(body) > #preview .render-error {

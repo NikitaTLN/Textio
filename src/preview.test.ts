@@ -14,7 +14,7 @@ const format = { ...formatFor(null), renderer: async () => ({ render }) };
 const source: Source = {
   editor,
   format: () => format,
-  options: () => ({ math: false, frontMatter: false }),
+  options: () => ({ math: 'off', frontMatter: false }),
 };
 const toggle = () => toggleView(source);
 const pane = () => document.querySelector<HTMLElement>('#preview')!;
@@ -46,7 +46,7 @@ test('only an unchanged document, format and render options reuse the sanitized 
   await toggle();
   expect(pane().textContent).toBe('second');
   await toggle();
-  await toggleView({ ...source, options: () => ({ math: true, frontMatter: false }) });
+  await toggleView({ ...source, options: () => ({ math: 'latex', frontMatter: false }) });
   expect(render).toHaveBeenCalledTimes(3);
   await toggle();
   await toggleView({ ...source, format: () => formatFor('note.txt') });

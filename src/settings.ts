@@ -1,6 +1,6 @@
 /** The newest shape of settings.json. Bump it, and add a step to `migrations`,
     whenever a key is renamed or changes meaning. */
-export const VERSION = 2;
+export const VERSION = 3;
 
 export interface Settings {
   version: number;
@@ -51,8 +51,8 @@ export interface Settings {
 
   /** Maximum reading width in characters, or zero to fill the window. */
   previewWidth: number;
-  /** Render `$…$` as math in the view. */
-  math: boolean;
+  /** What the math between dollar signs is written in, for the view. */
+  math: 'typst' | 'latex' | 'off';
   showFrontMatter: boolean;
 
   /** The format id of a document that has no file yet. */
@@ -100,7 +100,7 @@ export const defaults: Settings = {
   smoothCursor: true,
   smoothScrolling: true,
   previewWidth: 0,
-  math: false,
+  math: 'typst',
   showFrontMatter: false,
   defaultFormat: 'markdown',
   autosave: false,
@@ -151,7 +151,7 @@ export const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
   smoothCursor: isBoolean,
   smoothScrolling: isBoolean,
   previewWidth: isWidth,
-  math: isBoolean,
+  math: (v) => v === 'typst' || v === 'latex' || v === 'off',
   showFrontMatter: isBoolean,
   defaultFormat: isString,
   autosave: isBoolean,
@@ -178,6 +178,8 @@ const migrations: ((old: Raw) => Raw)[] = [
     ...(old.columnWidth === 72 && { columnWidth: 0 }),
     ...(old.previewWidth === 68 && { previewWidth: 0 }),
   }),
+  // 2 → 3: math was a switch for LaTeX, off unless chosen. Typst is the default now.
+  ({ math: _, ...rest }) => rest,
 ];
 
 /** Brings an older settings file up to the current shape. */

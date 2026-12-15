@@ -43,6 +43,18 @@ A block with no language stays plain.
 | Markdown | `.md`     | markdown-it |
 | Djot     | `.dj`     | djot        |
 
+## Math
+
+Math is written the way Typst does it. In a line, $a^2 + b^2 = c^2$, and with
+spaces inside the dollar signs, as a block:
+
+$ sum_(k=1)^n k = (n(n+1))/2 $
+
+$ f(x) &= integral_0^x sqrt(1 + t^2) dif t \
+  &= lim_(n -> oo) vec(x_1, dots.v, x_n) dot mat(a, b; c, d) $
+
+It still costs $5 or $6.
+
 A claim that needs a source.[^1]
 
 ---

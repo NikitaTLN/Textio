@@ -44,7 +44,7 @@ test('export preserves sanitized image URLs when saved beside the source documen
   });
   const editor = { view: { state } } as Editor;
   vi.mocked(save).mockResolvedValue('/notes/book.html');
-  await exportHtml({ editor, format: () => formatFor('/notes/book.md'), options: () => ({ math: false, frontMatter: false }) }, '/notes/book.md');
+  await exportHtml({ editor, format: () => formatFor('/notes/book.md'), options: () => ({ math: 'off', frontMatter: false }) }, '/notes/book.md');
   expect(save).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: '/notes/book.html' }));
   expect(invoke).toHaveBeenCalledWith('write_file', {
     path: '/notes/book.html',

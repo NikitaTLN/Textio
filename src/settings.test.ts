@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import v0 from './fixtures/settings-v0.json';
 import v1 from './fixtures/settings-v1.json';
+import v2 from './fixtures/settings-v2.json';
 import {
   VERSION,
   adoptSettings,
@@ -82,6 +83,16 @@ test('each old default width becomes fluid, preserving custom widths and zero in
   expect(loadSettings({ ...v1, columnWidth: 68 })).toMatchObject({ columnWidth: 68, previewWidth: 0 });
   expect(loadSettings({ ...v1, previewWidth: 72 })).toMatchObject({ columnWidth: 0, previewWidth: 72 });
   expect(loadSettings({ ...v1, columnWidth: 90, previewWidth: 96 })).toMatchObject({ columnWidth: 90, previewWidth: 96 });
+});
+
+test('the old math switch gives way to Typst, whichever way it was set', () => {
+  const warn = vi.fn();
+  expect(loadSettings(v2, warn)).toEqual({ ...defaults, darkTheme: 'night', columnWidth: 72 });
+  expect(loadSettings({ ...v2, math: false }, warn).math).toBe('typst');
+  expect(loadSettings({ version: VERSION, math: 'latex' }, warn).math).toBe('latex');
+  expect(warn).not.toHaveBeenCalled();
+  expect(loadSettings({ version: VERSION, math: true }, warn).math).toBe('typst');
+  expect(warn).toHaveBeenCalledTimes(1);
 });
 
 test.each([[80, 0], [0, 80]])('default width migration preserves saved %ipx side and %ipx top padding', (paddingX, paddingY) => {
@@ -193,9 +204,9 @@ test('padding and smooth motion reach the page as CSS variables', () => {
 test('resetting a section only touches its own settings', () => {
   page();
   const save = vi.fn();
-  initSettings({ version: 1, tabSize: 2, lineNumbers: true, math: true }, save);
+  initSettings({ version: VERSION, tabSize: 2, lineNumbers: true, math: 'latex' }, save);
   resetSettings(['tabSize', 'lineNumbers']);
-  expect(settings()).toEqual({ ...defaults, math: true });
+  expect(settings()).toEqual({ ...defaults, math: 'latex' });
   expect(save).toHaveBeenCalledTimes(1);
   vi.unstubAllGlobals();
 });
