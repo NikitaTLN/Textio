@@ -212,12 +212,12 @@ export function leaveView(keepPosition = true): void {
 }
 
 /** Scrolls to an element by its id, or to a heading by its text. */
-export function scrollToId(target: string): void {
+export function scrollToId(target: string, behavior: ScrollBehavior = 'auto'): void {
   if (!target) return;
   const id = CSS.escape(target);
   const heading = () => Array.from(pane?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])
     .find((el) => el.textContent.trim().toLowerCase() === target.trim().toLowerCase());
-  (pane?.querySelector(`[id="${id}"], [name="${id}"]`) ?? heading())?.scrollIntoView();
+  (pane?.querySelector(`[id="${id}"], [name="${id}"]`) ?? heading())?.scrollIntoView({ behavior });
 }
 
 /** Links never open inside the window: links within the document scroll to

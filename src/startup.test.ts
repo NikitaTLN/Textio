@@ -18,7 +18,7 @@ test('--view finishes evaluating the entry before preview needs it, scrolls, the
   Range.prototype.getClientRects = vi.fn(() => [] as unknown as DOMRectList);
   HTMLElement.prototype.scrollTo = vi.fn();
   const scrolled = vi.fn();
-  HTMLElement.prototype.scrollIntoView = function () { scrolled(this.textContent); };
+  HTMLElement.prototype.scrollIntoView = function (how) { scrolled(this.textContent, how); };
   vi.stubGlobal('CSS', { escape: (id: string) => id });
   document.body.innerHTML = '<main id="editor"></main>';
   window.__TEXTIO__ = {
@@ -47,7 +47,7 @@ test('--view finishes evaluating the entry before preview needs it, scrolls, the
   expect(events.slice(-4)).toEqual(['settings-saved', 'theme-saved', 'open-request', 'pending on preview']);
   await vi.waitFor(() => expect(ready).toHaveBeenCalledWith('preview'));
   expect(document.querySelector('#preview h1')?.textContent).toBe('Opened');
-  expect(scrolled.mock.calls).toEqual([['Part two']]);
+  expect(scrolled.mock.calls).toEqual([['Part two', { behavior: 'instant' }]]);
   expect(document.querySelector('.notice')?.textContent).toBe('Startup notice');
   expect(document.querySelector<HTMLButtonElement>('#mode')?.hidden).toBe(true);
 });

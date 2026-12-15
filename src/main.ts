@@ -136,7 +136,8 @@ async function openRequest(request: OpenRequest): Promise<void> {
   if (!pristine()) return void invoke('new_window', { request });
   await openFile(request.path, { create: true });
   await setView(request.view);
-  if (request.id && preview?.viewing()) preview.scrollToId(request.id);
+  // At once: pictures that load during a smooth scroll would move its target.
+  if (request.id && preview?.viewing()) preview.scrollToId(request.id, 'instant');
 }
 
 /** Takes the files the OS handed to the running app, one at a time. */
