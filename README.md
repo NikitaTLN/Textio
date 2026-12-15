@@ -1,8 +1,9 @@
 # Textio
 
 Textio is a lightweight desktop editor for Markdown and other plain-text formats.
-It opens to a quiet page for writing, with a rendered view, file explorer,
-searchable commands, and settings a shortcut away.
+It opens to a quiet page for writing, with a toolbar for everything you need to
+start. Turn on Zen mode and only your text is left, with the rendered view, file
+explorer, searchable commands, and settings a shortcut away.
 
 [Website](https://nikitatln.github.io/Textio/) · [GitHub Releases](https://github.com/NikitaTLN/Textio/releases) · [SHA-256 checksums](https://nikitatln.github.io/Textio/downloads/SHA256SUMS.txt)
 
@@ -35,7 +36,10 @@ then look for **Open Anyway** under **System Settings → Privacy & Security**.
    Press `Esc` or `Ctrl+E` to return to the editor.
 3. Press `Ctrl+K` to search the command palette. Open **Settings** with `Ctrl+,`
    to change the theme, fonts, or writing layout.
-4. Press `Ctrl+Shift+E` to open or close the file explorer. Choose **Open Folder…** in
+4. Select some text and click a toolbar button, such as **Highlight**, to format
+   it. Press `Ctrl+.` for **Zen mode**, which puts the toolbar away, and again to
+   bring it back. Choose which buttons you want in **Settings → Interface**.
+5. Press `Ctrl+Shift+E` to open or close the file explorer. Choose **Open Folder…** in
    the command palette to browse a different folder.
 
 | Edit in the Ink theme | Read in the Paper theme |
@@ -56,7 +60,7 @@ from the **Format** menu on macOS or with **Format: …** in the command palette
 
 | Format | Extensions |
 |---|---|
-| Markdown (CommonMark and GFM, footnotes, front matter, math in Typst or LaTeX) | `.md`, `.markdown`, `.mdown` |
+| Markdown (CommonMark and GFM, footnotes, front matter, math in Typst or LaTeX, Obsidian extras) | `.md`, `.markdown`, `.mdown` |
 | AsciiDoc | `.adoc`, `.asciidoc` |
 | Org-mode | `.org` |
 | Djot | `.dj`, `.djot` |
@@ -69,6 +73,20 @@ Markdown documents can hold math, written the way [Typst](https://typst.app/docs
 does it: `$a^2 + b^2 = c^2$` in a line, and `$ sum_(k=1)^n k = (n(n+1))/2 $`,
 with spaces inside the dollar signs, as a block. To write LaTeX instead, or to
 turn math off, choose **Math** in the settings.
+
+### Obsidian extras
+
+Markdown documents can use what Obsidian adds to Markdown:
+
+| Write | Get |
+|---|---|
+| `==text==` | Highlighted text |
+| `%%text%%` | A comment that only shows in the editor |
+| `> [!tip] Title` | A callout. Add `-` after the bracket to fold it |
+| `[[Note]]`, `[[Note#Heading\|text]]` | A link to another note |
+| `![[picture.png]]`, `![[picture.png\|300]]` | A picture, with a width if you like |
+
+In an Obsidian vault, notes and pictures are found by name wherever they are.
 
 ## Shortcuts and settings
 
@@ -84,16 +102,21 @@ Use Cmd in place of Ctrl. Replace uses `Cmd+Option+F`.
 | Toggle File Explorer | `Ctrl+Shift+E` |
 | Save / Save As | `Ctrl+S` / `Ctrl+Shift+S` |
 | Switch between edit and view | `Ctrl+E` |
+| Bold / Italic / Highlight | `Ctrl+B` / `Ctrl+I` / `Ctrl+Shift+H` |
 | Find / Replace | `Ctrl+F` / `Ctrl+H` |
+| Zen mode | `Ctrl+.` |
 | Toggle the status line | `Ctrl+/` |
 | Zoom in / out / reset | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
 
 - **Appearance and fonts.** Choose separate light and dark themes from 16
   built-ins, or duplicate one in **Themes** and edit, import, or export it as
   JSON. Choose installed fonts separately for the editor, view, and interface.
-  Appearance controls the corner button and page insets. Fresh settings use
+  Appearance also controls the page insets. Fresh settings use
   24 px at the sides and 32 px at the top. Saved insets carry over on upgrade.
   The corner button and line-number gutter have their own space.
+- **Interface.** Zen mode leaves only your text. Without it, choose the toolbar's
+  buttons one by one. The button that switches between edit and view and the
+  status line have their own switches, so you can remove everything.
 - **Writing.** Focus mode dims other paragraphs. Typewriter scrolling keeps your
   cursor line centered. **Line number gap** sets the space between line numbers
   and text from 0 to 64 px (12 px by default). You can set it even when line

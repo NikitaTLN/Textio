@@ -25,6 +25,24 @@ body:has(> #mode[hidden]) {
   --mode-space: 0px;
 }
 
+/* The toolbar loads a moment after the editor. Its space is there from the
+   first frame, so the text doesn't move when it arrives. */
+body.tools {
+  --bar: 40px;
+  --mode-space: 0px;
+  padding-top: var(--bar);
+}
+
+body.tools::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+  height: var(--bar);
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+
 body > #editor,
 body > #preview {
   flex: 1;
@@ -135,6 +153,23 @@ body > #mode::before {
   pointer-events: none;
 }
 
+/* With the toolbar, the button stands at its end. */
+body.tools > #mode {
+  top: 6px;
+  right: 8px;
+  z-index: 7;
+  width: 28px;
+  height: 28px;
+}
+
+body.tools > #mode::before {
+  content: none;
+}
+
+body.tools > #mode svg {
+  padding: 5px;
+}
+
 body > #mode[hidden] {
   display: none;
 }
@@ -148,7 +183,7 @@ body > #scrollbar {
   visibility: hidden;
 }
 
-body:not(.viewing) > #editor:has(> .cm-editor > .cm-panels-top) ~ #mode {
+body:not(.viewing, .tools) > #editor:has(> .cm-editor > .cm-panels-top) ~ #mode {
   display: none;
 }
 

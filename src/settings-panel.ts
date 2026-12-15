@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { Action } from './actions';
+import { groups, iconOf } from './buttons';
 import { el, restoreFocus, trapKeys } from './dom';
 import { isInstalled } from './fonts';
 import { formats } from './formats/registry';
@@ -8,7 +9,7 @@ import { onSettingChange, resetSettings, setSettings, settings, valid, type Sett
 import './settings-panel.css';
 
 type Key = keyof Settings;
-type Row = { key: Key; label: string } & (
+type Row = { key: Key; label: string; hint?: string } & (
   | { kind: 'toggle' }
   | { kind: 'number'; min: number; max: number; step: number; unit?: string }
   | { kind: 'text'; placeholder: string }
@@ -16,6 +17,7 @@ type Row = { key: Key; label: string } & (
   | { kind: 'width'; suggested: number }
   | { kind: 'theme' }
   | { kind: 'font' }
+  | { kind: 'buttons' }
 );
 
 const size = { kind: 'number', min: 8, max: 72, step: 1, unit: 'px' } as const;
@@ -33,8 +35,15 @@ export const sections: { title: string; rows: Row[] }[] = [
       { key: 'zoom', label: 'Zoom', kind: 'number', min: 0.5, max: 3, step: 0.1 },
       { key: 'paddingX', label: 'Side padding', kind: 'number', min: 0, max: 300, step: 4, unit: 'px' },
       { key: 'paddingY', label: 'Top padding', kind: 'number', min: 0, max: 400, step: 4, unit: 'px' },
-      { key: 'statusLine', label: 'Status line', kind: 'toggle' },
+    ],
+  },
+  {
+    title: 'Interface',
+    rows: [
+      { key: 'zen', label: 'Zen mode', hint: `Just the text, without the toolbar (${keyLabel('Mod-.')})`, kind: 'toggle' },
       { key: 'modeButton', label: 'Edit and view button', kind: 'toggle' },
+      { key: 'statusLine', label: 'Status line', hint: 'Format, word count, and cursor position', kind: 'toggle' },
+      { key: 'hiddenButtons', label: 'Toolbar buttons', hint: 'Click a button to show or hide it', kind: 'buttons' },
     ],
   },
   {
@@ -118,6 +127,36 @@ function control(row: Row, themes: Promise<ThemeChoice[]> | undefined): HTMLElem
     if (row.key === 'typewriter') box.title = 'Keep the cursor line centered';
     box.onchange = () => set(row.key, box.checked);
     refresh.set(row.key, () => (box.checked = value() as boolean));
+    return box;
+  }
+  if (row.kind === 'buttons') {
+    const all = groups.flatMap(({ buttons }) => buttons);
+    const chips = all.map((item) => {
+      const chip = el('button', { type: 'button', className: 'chip' }, item.label);
+      chip.insertAdjacentHTML('afterbegin', iconOf(item));
+      chip.onclick = () => {
+        const hidden = settings().hiddenButtons;
+        set(row.key, hidden.includes(item.id) ? hidden.filter((other) => other !== item.id) : [...hidden, item.id]);
+      };
+      return chip;
+    });
+    const box = el('div', { id, className: 'chips', role: 'group', ariaLabel: row.label },
+      ...groups.map(({ title, buttons }) => el('div', { role: 'group', ariaLabel: title }, el('h3', {}, title),
+        ...buttons.map((item) => chips[all.indexOf(item)]!))));
+    const show = () => {
+      box.classList.toggle('off', settings().zen);
+      all.forEach((item, i) => {
+        chips[i]!.setAttribute('aria-pressed', String(!settings().hiddenButtons.includes(item.id)));
+        chips[i]!.disabled = settings().zen;
+      });
+    };
+    refresh.set(row.key, show);
+    // Zen mode puts the whole toolbar away, so there is nothing to choose.
+    const zen = refresh.get('zen');
+    refresh.set('zen', () => {
+      zen?.();
+      show();
+    });
     return box;
   }
   if (row.kind === 'choice' || row.kind === 'theme') {
@@ -244,8 +283,13 @@ function page(index: number, host: PanelHost, themes: Promise<ThemeChoice[]> | u
     extra.push(el('div', { className: 'row' }, count, clear));
   }
   const body = el('section', {},
-    ...section.rows.map((row) => el('div', { className: row.kind === 'width' ? 'row width-row' : 'row' },
-      el('label', { htmlFor: `setting-${row.key}` }, row.label), control(row, themes))), ...extra, reset);
+    ...section.rows.map((row) => {
+      const label = el(row.kind === 'buttons' ? 'div' : 'label', {}, row.label);
+      if (label instanceof HTMLLabelElement) label.htmlFor = `setting-${row.key}`;
+      if (row.hint) label.append(el('small', {}, row.hint));
+      const kind = row.kind === 'width' ? ' width-row' : row.kind === 'buttons' ? ' buttons-row' : '';
+      return el('div', { className: `row${kind}` }, label, control(row, themes));
+    }), ...extra, reset);
   for (const update of refresh.values()) update();
   return body;
 }

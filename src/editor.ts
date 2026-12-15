@@ -69,9 +69,10 @@ const look = EditorView.theme({
     { backgroundColor: 'var(--selection)' },
 });
 
-// Match the button and any unreserved part of the scrollbar gutter.
+// Match the button and any unreserved part of the scrollbar gutter. With the
+// toolbar, the button stands there instead of beside the text.
 function modeSpace(view: EditorView): number {
-  if (!settings().modeButton) return 0;
+  if (!settings().modeButton || !settings().zen) return 0;
   const bar = parseFloat(document.body.style.getPropertyValue('--scrollbar'));
   return 44 + (bar ? Math.max(0, bar + view.scrollDOM.clientWidth - innerWidth) : 0);
 }
@@ -240,7 +241,7 @@ const configure = (o: EditorOptions): Extension => [
 ];
 
 const layoutKeys: readonly (keyof Settings)[] = [
-  'paddingX', 'paddingY', 'modeButton', 'columnWidth', 'wordWrap', 'lineNumbers', 'lineNumberGap', 'zoom',
+  'paddingX', 'paddingY', 'modeButton', 'zen', 'columnWidth', 'wordWrap', 'lineNumbers', 'lineNumberGap', 'zoom',
   'editorFont', 'editorFontSize', 'editorLineHeight', 'editorLetterSpacing', 'ligatures',
 ];
 

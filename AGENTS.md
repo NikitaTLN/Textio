@@ -6,14 +6,17 @@ global or personal agent instructions where they differ.
 ## What Textio is
 
 A very lightweight, fast, calm ("zen") desktop editor for Markdown and other
-Markdown-like formats. It opens to a page of text and nothing else. The preview,
-settings, themes, font pickers, and file explorer appear only when called up.
+Markdown-like formats. It opens to a page of text under one thin toolbar, so a
+beginner can find everything. Zen mode takes the toolbar away and leaves the
+text and nothing else. The preview, settings, themes, font pickers, and file
+explorer appear only when called up.
 
 The goals, in order. When a feature conflicts with one, the goal wins:
 
 1. **Fast:** starts almost at once and stays fast while typing.
 2. **Light:** small download, small bundle, few dependencies.
-3. **Calm:** no tabs, toolbars, sidebars, or anything on screen the user didn't ask for.
+3. **Calm:** no tabs, no second toolbar, no sidebars nobody opened, and one
+   switch (Zen mode) that clears the screen down to the text.
 
 ## Status
 
@@ -52,10 +55,26 @@ Where the build differs from the brief, on the owner's instruction:
   modification time when the window comes to the front and every two seconds
   while it is in front. That needs no watcher threads, no `notify` crate, and
   no fs plugin, and it survives editors that save by replacing the file.
-- **One button on screen.** A small button in the top right corner switches
-  between edit and view: an eye in the editor, code brackets in the view. It
-  is the only control on the default writing page. The `modeButton`
-  setting hides it. Don't add others without an explicit ask.
+- **A toolbar, and Zen mode without it.** At the owner's request, a toolbar with
+  files, formatting, and settings buttons is on by default, for beginners. Zen
+  mode (`Ctrl+.`, the `zen` setting) removes it: the app must then look exactly
+  as it did before there was a toolbar, pixel for pixel. The buttons are listed
+  in `src/buttons.ts`; `hiddenButtons` leaves some out, and **Settings →
+  Interface** is where the user picks them. The toolbar loads a frame after the
+  editor, into space that is reserved from the first paint (`body.tools`).
+  Formatting buttons only write plain text in the syntax of the open format
+  (`src/formatting.ts`), and a button the format can't express isn't shown.
+- **The edit and view button.** It stands at the end of the toolbar, and in the
+  top right corner in Zen mode: an eye in the editor, code brackets in the
+  view. It is the only control in Zen mode. The `modeButton` setting hides it.
+  Don't add others there without an explicit ask.
+- **Obsidian's Markdown.** Markdown also knows `==highlight==`,
+  `%%hidden comment%%`, callouts (`> [!note] Title`, with `-` or `+` to fold),
+  `[[Note#Heading|text]]`, `![[picture.png|300]]`, and `^block-id`
+  (`src/formats/obsidian.ts`). A note or picture that isn't at the written path
+  is looked up by name in the vault, which is the nearest folder above the
+  document with an `.obsidian` folder in it (`src/vault.ts`). `![[Note]]` is a
+  link; notes are not embedded.
 - **Sixteen built-in themes**, not four: Paper, Ink, Sepia, and Contrast; Mist,
   Meadow, Blossom, Night, Forest, and Dusk; and, in light and dark, Claude,
   Codex, and VS Code, which follow the look of those apps at the owner's
@@ -100,7 +119,8 @@ Where the build differs from the brief, on the owner's instruction:
   A change that breaks a budget doesn't merge.
 - **Lazy by default.** Only the editor and the current theme load at start.
   Renderers, highlighting, math, settings, the theme editor, the font list,
-  the command palette, and the file explorer load on first use.
+  the command palette, and the file explorer load on first use. The toolbar
+  loads after the first frame, and not at all in Zen mode.
 - **No UI framework, no CSS framework, no bundled fonts.** Plain TypeScript, DOM,
   and CSS custom properties.
 - **Sanitize** all rendered output with DOMPurify before it reaches the DOM.
@@ -112,7 +132,7 @@ Where the build differs from the brief, on the owner's instruction:
   image references as written.
 - **Dependencies:** check the size and that the project is maintained before you
   add one. Prefer the smaller option, or none. Say in the PR why it's needed.
-- **Out of scope:** tabs, additional sidebars, a toolbar, an in-window menu
+- **Out of scope:** tabs, additional sidebars, a second toolbar, an in-window menu
   bar (including on Windows and Linux),
   WYSIWYG, plugins, cloud sync, collaboration, diagrams, git integration, an
   update checker, telemetry, and AI features. Don't add them without an
@@ -194,6 +214,8 @@ Keep this table up to date when commands change.
   `src/themes/`, and to the theme editor in `src/theme-editor.ts`: a label in
   `groups` and a place in `sample()`. Tests fail for a theme without it, a
   sample that doesn't show it, or text below 4.5:1 on the background.
+- **More Obsidian syntax:** the view is `src/formats/obsidian.ts`, the editor's
+  colors are `src/modes/markdown.ts`. Change both.
 - **New setting:** in `src/settings.ts`, a field, a default, and a validator;
   in `src/settings-panel.ts`, a row in a section (a test fails without one).
   If a key is renamed or changes meaning, bump `VERSION` and add a step to
@@ -206,6 +228,11 @@ Keep this table up to date when commands change.
   the command palette. Add it to the macOS menu in `src-tauri/src/menu.rs`
   using the same action title as its ID. If it has a shortcut, add the Cmd
   equivalent to the menu item.
+- **New toolbar button:** one entry in `groups` in `src/buttons.ts`, with the
+  title of the action it runs. It shows up in **Settings → Interface** by itself.
+  For a formatting button, add the command to `src/formatting.ts` for each
+  format that can write it. Put it in the `hiddenButtons` default unless most
+  beginners need it: the bar should fit a window 880 pixels wide.
 
 ## Code style
 
