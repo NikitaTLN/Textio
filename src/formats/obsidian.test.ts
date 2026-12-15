@@ -35,6 +35,7 @@ describe('highlights', () => {
     'a web address in one ends with it: %j', async (source) => {
       const el = await page(source);
       expect(el.querySelector('mark a')?.getAttribute('href')).toBe(/https[^=]*/.exec(source)![0]);
+      expect(el.querySelector('mark')!.textContent).toBe(/==(.*?)==/.exec(source)![1]);
       expect(el.textContent!.trim()).toBe(source.replaceAll('==', ''));
     });
 
