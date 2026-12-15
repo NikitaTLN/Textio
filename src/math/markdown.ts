@@ -70,10 +70,13 @@ export async function math(syntax: Syntax): Promise<(md: MarkdownIt) => void> {
       const block = mark === '$$' || (syntax === 'typst' && open && close);
       if (mark === '$') {
         // Dollars in prose: "$5 or $6", "5 $ and 6 $".
-        if (/^\d/.test(after) || (block ? /\d\s?$/.test(before) || /^\s\d/.test(after) : open || close)) return false;
+        // And a price before a formula: "$25/h ($x$ in the model)".
+        if (/^\d/.test(after) || /^\d[^]*\s[([{]$/.test(source) || (block ? /\d\s?$/.test(before) || /^\s\d/.test(after) : open || close)) return false;
       }
       // Dollars that could be prose count as math only when they read as math.
-      const unsure = syntax === 'typst' && (/^[\s{]/.test(source) || source.includes('`') || /^\p{L}/u.test(after));
+      const unsure = syntax === 'typst' && (mark === '$$'
+        ? /^\s[\p{L}\s,.'’-]*$/u.test(source)
+        : /^[\s{]/.test(source) || source.includes('`') || /^\p{L}/u.test(after));
       if (unsure && !draws(source)) return false;
       if (!silent) {
         const html = show(source, mark, block);

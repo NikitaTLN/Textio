@@ -43,6 +43,20 @@ describe('Typst math', () => {
     expect(el.textContent).toContain('from school');
   });
 
+  test('a formula after a price', async () => {
+    const el = await page('The value is $5 ($x$ in the model), $25/h ($z$), or $6.50 per day [$y$].');
+    expect(Array.from(el.querySelectorAll('math'), (math) => math.textContent)).toEqual(['x', 'z', 'y']);
+    expect(el.textContent).toBe('The value is $5 (x in the model), $25/h (z), or $6.50 per day [y].\n');
+    const other = await page('$2, 3[$ and $2 + sqrt($');
+    expect(count(other, 'math')).toBe(1);
+    expect(count(other, '.math-error')).toBe(1);
+  });
+
+  test('a mistake in a $$ block inside a sentence says why', async () => {
+    const el = await page('We know $$ sqrt( $$ from class.');
+    expect(el.querySelector('.math-error')?.getAttribute('title')).toBe('Math: unclosed delimiter');
+  });
+
   test('marks that Markdown uses stay part of the formula', async () => {
     const el = await page('$a_1 * b_1 * c$ and $x_(i)$, "$[a](b)$" and $n$th, ${x | x > 0}$');
     expect(count(el, 'math')).toBe(5);
@@ -56,6 +70,7 @@ describe('Typst math', () => {
     'Set $HOME and $PATH, then $HOME/$USER.',
     '$ npm install\n$ npm test',
     'Rated $$ to $$$.',
+    'Most places cost $$ near campus and $$ downtown.',
     'Mozilla/5.0 (${platform}) jsdom/${version}',
     'A lone $ sign, \\$x\\$, and `$x$`.',
     '    $ code $',
