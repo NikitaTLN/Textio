@@ -44,9 +44,9 @@ describe('Typst math', () => {
   });
 
   test('a formula after a price', async () => {
-    const el = await page('The value is $5 ($x$ in the model), or $6.50 per day [$y$].');
-    expect(Array.from(el.querySelectorAll('math'), (math) => math.textContent)).toEqual(['x', 'y']);
-    expect(el.textContent).toBe('The value is $5 (x in the model), or $6.50 per day [y].\n');
+    const el = await page('The value is $5 ($x$ in the model), $25/h ($z$), or $6.50 per day [$y$].');
+    expect(Array.from(el.querySelectorAll('math'), (math) => math.textContent)).toEqual(['x', 'z', 'y']);
+    expect(el.textContent).toBe('The value is $5 (x in the model), $25/h (z), or $6.50 per day [y].\n');
     const other = await page('$2, 3[$ and $2 + sqrt($');
     expect(count(other, 'math')).toBe(1);
     expect(count(other, '.math-error')).toBe(1);
