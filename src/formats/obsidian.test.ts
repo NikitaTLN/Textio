@@ -31,6 +31,11 @@ describe('highlights', () => {
     expect(el.querySelector('mark math')).not.toBeNull();
   });
 
+  test('equal signs in code or after a backslash don\'t end one', async () => {
+    expect((await page('==if `a==b` then==')).querySelector('mark')?.textContent).toBe('if a==b then');
+    expect((await page('==a \\== b==')).querySelector('mark')?.textContent).toBe('a == b');
+  });
+
   test.each(['if a == b and c == d', '`==x==`', 'a === b === c', '====', '\\==x==', 'Title\n=====\n\n==', '```\n==x==\n```'])(
     'equal signs that are not marks stay: %j', async (source) => {
       expect((await page(source)).querySelector('mark')).toBeNull();
@@ -45,8 +50,20 @@ describe('comments', () => {
   });
 
   test('a lone pair of percent signs is text', async () => {
-    expect((await page('%%bash\n\nand 100%% sure')).textContent).toContain('%%bash');
+    expect((await page('%%bash\n\nand so on')).textContent).toContain('%%bash');
     expect((await page('`%%x%%`')).textContent).toContain('%%x%%');
+  });
+
+  test('text after a long one is shown, and nothing of the comment', async () => {
+    const el = await page('%%\nhidden\n\nhidden\n%% # seen');
+    expect(el.querySelector('h1')?.textContent).toBe('seen');
+    expect(el.textContent).not.toContain('hidden');
+  });
+
+  test('one in a list item ends with the item', async () => {
+    const el = await page('- item\n\n  %%\n  hidden\n\n  hidden\n  %%\n- %%\n\nseen\n\n%%\n\nend');
+    expect(el.textContent).not.toContain('hidden');
+    expect(Array.from(el.querySelectorAll(':scope > p'), (p) => p.textContent)).toEqual(['seen', '%%', 'end']);
   });
 });
 

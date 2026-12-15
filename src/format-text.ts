@@ -36,8 +36,10 @@ export async function formatText(
     const label = groups.flatMap(({ buttons }) => buttons).find((button) => button.command === command)?.label ?? 'This';
     notice(`${label} isn't available in ${name}.`);
   } else if (command === 'image') {
+    const document = currentPath();
     const path = await open({ multiple: false, directory: false, filters: [{ name: 'Images', extensions: images }] });
-    if (typeof path === 'string') insertImage(view, format().id, relativePath(path, currentPath()));
+    // The system can open another document while the dialog is up.
+    if (typeof path === 'string' && currentPath() === document) insertImage(view, format().id, relativePath(path, document));
   } else if (table) {
     insertTable(view, id, table.columns, table.rows);
   } else {

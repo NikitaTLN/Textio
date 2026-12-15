@@ -136,6 +136,7 @@ async function openRequest(request: OpenRequest): Promise<void> {
   if (!pristine()) return void invoke('new_window', { request });
   await openFile(request.path, { create: true });
   await setView(request.view);
+  if (request.id && preview?.viewing()) preview.scrollToId(request.id);
 }
 
 /** Takes the files the OS handed to the running app, one at a time. */
@@ -370,6 +371,8 @@ window.addEventListener(
     if (!isMac && settings().vimKeys && (keys === 'Mod-b' || keys === 'Mod-i')) return;
     e.preventDefault();
     e.stopPropagation();
+    // In a field, such as Find, the marks would land in the text behind it.
+    if (/^Mod-(?:b|i|Shift-h)$/.test(keys) && document.activeElement instanceof HTMLInputElement) return;
     void action.run();
   },
   true,

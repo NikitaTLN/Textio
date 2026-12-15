@@ -2,6 +2,7 @@
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { expect, test, vi } from 'vitest';
+import { formats } from './formats/registry';
 import { applyFormat, canFormat, insertImage, insertTable, type Command } from './formatting';
 
 // jsdom has no layout.
@@ -70,6 +71,8 @@ test.each<[Command, string, string]>([
   ['numbers', '‹- one\n- two\n\n- three›', '‹1. one\n2. two\n\n3. three›'],
   ['tasks', '- on|e', '- [ ] on|e'],
   ['tasks', '- [x] on|e', 'on|e'],
+  ['bullets', '- [a] on|e', '[a] on|e'],
+  ['bullets', '‹one\n›two', '- ‹one\n›two'],
   ['tasks', '  - on|e', '  - [ ] on|e'],
   ['quote', '‹one\ntwo›', '> ‹one\n> two›'],
   ['quote', '> on|e', 'on|e'],
@@ -86,6 +89,10 @@ test.each<[Command, string, string]>([
   ['codeblock', 'a\n\n‹one\ntwo›', 'a\n\n```\none\ntwo|\n```'],
   ['callout', '|', '> [!note] ‹Title›\n> '],
   ['callout', '‹one\ntwo›', '> [!note] ‹Title›\n> one\n> two'],
+  ['codeblock', '‹one\n›two', '```\none|\n```\n\ntwo'],
+  ['callout', '‹one\n\ntwo›', '> [!note] ‹Title›\n> one\n>\n> two'],
+  ['callout', '‹one\n›two', '> [!note] ‹Title›\n> one\n\ntwo'],
+  ['link', '‹one\n›two', '[one](‹https://›)\ntwo'],
   ['math', '|', '$ | $'],
   ['math', 'let ‹x› be', 'let $‹x›$ be'],
   ['link', 'see ‹this›', 'see [this](‹https://›)'],
@@ -104,18 +111,28 @@ test('a table starts on its own lines with the first heading ready to type over'
   const view = open('text|\nmore');
   insertTable(view, 'markdown', 2, 2);
   expect(show(view)).toBe(
-    'text\n\n| ‹Column 1› | Column 2 |\n| -------- | -------- |\n|          |          |\n|          |          |\n\nmore',
+    'text\n\n| ‹Column 1› | Column 2 |\n|----------|----------|\n|          |          |\n|          |          |\n\nmore',
   );
+});
+
+test.each(['markdown', 'djot', 'asciidoc', 'org', 'textile'])('%s shows its table with headings', async (format) => {
+  const view = open('|');
+  insertTable(view, format, 2, 1);
+  const { render } = await formats.find(({ id }) => id === format)!.renderer();
+  const page = document.createElement('div');
+  page.innerHTML = await render(view.state.doc.toString(), { math: 'off', frontMatter: false });
+  expect(Array.from(page.querySelectorAll('th'), (cell) => cell.textContent.trim())).toEqual(['Column 1', 'Column 2']);
 });
 
 test('an image path works with spaces, brackets, and Windows drives', () => {
   for (const [path, url] of [
     ['images/a (1) b.png', 'images/a%20%281%29%20b.png'],
     ['C:/Pictures/cat.png', 'file:///C:/Pictures/cat.png'],
+    ['a [b.png', 'a%20%5Bb.png'],
   ] as const) {
     const view = open('|');
     insertImage(view, 'markdown', path);
-    expect(view.state.doc.toString()).toBe(`![${path.replace(/^.*\/|\.png$/g, '')}](${url})`);
+    expect(view.state.doc.toString()).toBe(`![${path.replace(/^.*\/|\.png$|\[/g, '')}](${url})`);
   }
 });
 

@@ -184,10 +184,15 @@ export function refreshToolbar(): void {
     e.preventDefault();
     e.stopPropagation();
   };
-  bar.addEventListener('focusin', (e) => {
-    const button = (e.target as Element).closest<HTMLButtonElement>('[data-id]');
-    if (!button) return;
-    for (const other of bar!.querySelectorAll<HTMLButtonElement>('[data-id]')) other.tabIndex = other === button ? 0 : -1;
+  const root = bar;
+  const stopAt = (button: HTMLButtonElement | null | undefined) => {
+    if (button) for (const other of root.querySelectorAll<HTMLButtonElement>('[data-id]')) other.tabIndex = other === button ? 0 : -1;
+  };
+  // The view hides the text buttons, so Tab comes back to one of the others.
+  const rest = () => stopAt(root.querySelector<HTMLButtonElement>(':scope > :not(.toolbar-text) > [data-id]') ?? stops()[0]);
+  bar.addEventListener('focusin', (e) => stopAt((e.target as Element).closest<HTMLButtonElement>('[data-id]')));
+  bar.addEventListener('focusout', (e) => {
+    if (!root.contains(e.relatedTarget as Node | null)) rest();
   });
   // In a narrow window the middle scrolls, with a fade where there is more.
   const fade = () => {
@@ -202,8 +207,7 @@ export function refreshToolbar(): void {
 
   // Before the text, so Tab meets it first.
   document.body.prepend(bar);
-  const start = stops()[0];
-  if (start) start.tabIndex = 0;
+  rest();
   if (focused) host.focus();
 }
 

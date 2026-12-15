@@ -31,14 +31,15 @@ const markdown: Syntax = {
   marks: { bold: ['**', '**'], italic: ['*', '*'], strike: ['~~', '~~'], highlight: ['==', '=='], code: ['`', '`'], comment: ['%%', '%%'] },
   starts: {
     heading1: [/^#\s+/, '# '], heading2: [/^##\s+/, '## '], heading3: [/^###\s+/, '### '],
-    bullets: [/^[-*+]\s+(?!\[.\]\s)/, '- '], numbers: [/^\d+[.)]\s+/, '#. '], tasks: [/^[-*+]\s+\[.\]\s+/, '- [ ] '], quote: [/^>\s?/, '> '],
+    bullets: [/^[-*+]\s+(?!\[[ xX-]\]\s)/, '- '], numbers: [/^\d+[.)]\s+/, '#. '], tasks: [/^[-*+]\s+\[[ xX-]\]\s+/, '- [ ] '], quote: [/^>\s?/, '> '],
   },
   heading: /^#{1,6}\s+/,
-  item: /^(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?/,
+  item: /^(?:[-*+]|\d+[.)])\s+(?:\[[ xX-]\]\s+)?/,
   fences: { codeblock: ['```', '```'] },
   link: (text, url) => `[${text}](${url})`,
   image: (text, url) => `![${text}](${url})`,
-  table: (columns, rows) => pipes(columns, rows, `| ${columns.map((name) => '-'.repeat(name.length)).join(' | ')} |`),
+  // Djot needs the dashes to touch the bars.
+  table: (columns, rows) => pipes(columns, rows, `|${columns.map((name) => '-'.repeat(name.length + 2)).join('|')}|`),
   rule: '---',
 };
 
@@ -52,10 +53,10 @@ const syntaxes: Record<string, Syntax> = {
     marks: { bold: ['*', '*'], italic: ['_', '_'], strike: ['[.line-through]#', '#'], highlight: ['#', '#'], code: ['`', '`'] },
     starts: {
       heading1: [/^==\s+/, '== '], heading2: [/^===\s+/, '=== '], heading3: [/^====\s+/, '==== '],
-      bullets: [/^(?:\*+|-)\s+(?!\[.\]\s)/, '* '], numbers: [/^\.+\s+/, '. '], tasks: [/^(?:\*+|-)\s+\[.\]\s+/, '* [ ] '],
+      bullets: [/^(?:\*+|-)\s+(?!\[[ xX-]\]\s)/, '* '], numbers: [/^\.+\s+/, '. '], tasks: [/^(?:\*+|-)\s+\[[ xX-]\]\s+/, '* [ ] '],
     },
     heading: /^={1,6}\s+/,
-    item: /^(?:\*+|-|\.+)\s+(?:\[.\]\s+)?/,
+    item: /^(?:\*+|-|\.+)\s+(?:\[[ xX-]\]\s+)?/,
     fences: { quote: ['____', '____'], codeblock: ['----', '----'] },
     link: (text, url) => `link:${url}[${text}]`,
     image: (text, url, _, alone) => `image${alone ? '::' : ':'}${url}[${text}]`,
@@ -67,10 +68,10 @@ const syntaxes: Record<string, Syntax> = {
     marks: { bold: ['*', '*'], italic: ['/', '/'], strike: ['+', '+'], code: ['~', '~'] },
     starts: {
       heading1: [/^\*\s+/, '* '], heading2: [/^\*\*\s+/, '** '], heading3: [/^\*\*\*\s+/, '*** '],
-      bullets: [/^[-+]\s+(?!\[.\]\s)/, '- '], numbers: [/^\d+[.)]\s+/, '#. '], tasks: [/^[-+]\s+\[.\]\s+/, '- [ ] '],
+      bullets: [/^[-+]\s+(?!\[[ xX-]\]\s)/, '- '], numbers: [/^\d+[.)]\s+/, '#. '], tasks: [/^[-+]\s+\[[ xX-]\]\s+/, '- [ ] '],
     },
     heading: /^\*+\s+/,
-    item: /^(?:[-+]|\d+[.)])\s+(?:\[.\]\s+)?/,
+    item: /^(?:[-+]|\d+[.)])\s+(?:\[[ xX-]\]\s+)?/,
     fences: { quote: ['#+begin_quote', '#+end_quote'], codeblock: ['#+begin_src', '#+end_src'] },
     link: (text, url) => `[[${url}][${text}]]`,
     image: (_text, _url, path) => `[[file:${path}]]`,
@@ -103,6 +104,12 @@ export function canFormat(format: string, command: Command): boolean {
 }
 
 type Part = { from: number; to: number };
+
+/** The selection, without the line break that a triple click adds to a line. */
+function selection(state: EditorState): Part {
+  const { from, to } = state.selection.main;
+  return { from, to: to > from && state.doc.lineAt(to).from === to ? to - 1 : to };
+}
 
 /** How many of the marks around a part are its own: `**a**` is bold but not
     italic, and `***a***` is both. */
@@ -181,7 +188,7 @@ function toggleMark(view: EditorView, syntax: Syntax, mark: [string, string]): v
 
 /** The lines a selection touches, without the empty ones between them. */
 function lines(state: EditorState) {
-  const { from, to } = state.selection.main;
+  const { from, to } = selection(state);
   const found = [];
   for (let n = state.doc.lineAt(from).number; n <= state.doc.lineAt(to).number; n++) found.push(state.doc.line(n));
   return found.length > 1 ? found.filter((line) => line.text.trim()) : found;
@@ -208,7 +215,7 @@ function toggleStart(view: EditorView, syntax: Syntax, command: LineStart | 'hea
 
 /** Puts text in place of the selection and selects the part to fill in. */
 function insert(view: EditorView, text: string, fill = ''): void {
-  const { from, to } = view.state.selection.main;
+  const { from, to } = selection(view.state);
   const at = fill ? text.indexOf(fill) : text.length;
   view.dispatch({
     changes: { from, to, insert: text },
@@ -222,7 +229,8 @@ function insert(view: EditorView, text: string, fill = ''): void {
     `fill` is selected, or `cursor` signs into the block. It takes the place
     of the selected lines when `replace` is set. */
 function insertBlock(view: EditorView, block: string, { fill = '', cursor = block.length, replace = false } = {}): void {
-  const { doc, selection: { main } } = view.state;
+  const { doc } = view.state;
+  const main = selection(view.state);
   const first = doc.lineAt(main.from), last = doc.lineAt(main.to);
   const from = replace || !last.text.trim() ? (replace ? first : last).from : last.to;
   const above = from === last.to && last.text.trim() && !replace ? last.number : (replace ? first : last).number - 1;
@@ -239,7 +247,7 @@ function insertBlock(view: EditorView, block: string, { fill = '', cursor = bloc
   });
 }
 
-const selected = (view: EditorView) => view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to);
+const selected = ({ state }: EditorView) => state.sliceDoc(selection(state).from, selection(state).to);
 
 /** Adds a table with a row of headings and `rows` empty rows under it. */
 export function insertTable(view: EditorView, format: string, columns: number, rows: number): void {
@@ -250,8 +258,9 @@ export function insertTable(view: EditorView, format: string, columns: number, r
 
 /** Adds an image. `path` has `/` between its folders. */
 export function insertImage(view: EditorView, format: string, path: string): void {
-  const { doc, selection: { main } } = view.state;
-  const text = selected(view) || path.replace(/^.*\/|\.[^./]*$/g, '');
+  const { doc } = view.state;
+  const main = selection(view.state);
+  const text = selected(view) || path.replace(/^.*\/|\.[^./]*$|[[\]]/g, '');
   // Spaces and brackets would end the link early.
   const url = encodeURI(path).replace(/[()?#!']/g, (sign) => `%${sign.charCodeAt(0).toString(16)}`);
   const alone = doc.sliceString(doc.lineAt(main.from).from, main.from) + doc.sliceString(main.to, doc.lineAt(main.to).to) === '';
@@ -266,21 +275,22 @@ export function applyFormat(view: EditorView, format: string, command: Command, 
   const syntax = syntaxes[format]!;
   const { state } = view;
   const text = selected(view);
-  const line = state.doc.lineAt(state.selection.main.from);
+  const { from, to } = selection(state);
+  const line = state.doc.lineAt(from);
+  const whole = text && state.sliceDoc(line.from, state.doc.lineAt(to).to);
 
   if (command in syntax.marks) toggleMark(view, syntax, syntax.marks[command as Mark]!);
   else if (command in syntax.starts || command === 'heading0') toggleStart(view, syntax, command as LineStart);
   else if (command in syntax.fences) {
     const [above, below] = syntax.fences[command as 'quote']!;
-    const body = text && state.sliceDoc(line.from, state.doc.lineAt(state.selection.main.to).to);
-    insertBlock(view, `${above}\n${body}\n${below}`, { cursor: above.length + 1 + body.length, replace: !!text });
+    insertBlock(view, `${above}\n${whole}\n${below}`, { cursor: above.length + 1 + whole.length, replace: !!text });
   } else if (command === 'link') {
     if (/^(?:https?:\/\/|www\.)\S+$/.test(text)) insert(view, syntax.link!('link text', text), 'link text');
     else insert(view, syntax.link!(text || 'link text', 'https://'), text ? 'https://' : 'link text');
   } else if (command === 'table') insertTable(view, format, 3, 2);
   else if (command === 'rule') insertBlock(view, syntax.rule!);
   else if (command === 'callout') {
-    const body = text ? lines(state).map((each) => `\n> ${each.text}`).join('') : '\n> ';
+    const body = text ? whole.split('\n').map((each) => (each ? `\n> ${each}` : '\n>')).join('') : '\n> ';
     insertBlock(view, `> [!note] Title${body}`, { fill: 'Title', replace: !!text });
   } else if (command === 'math') {
     if (text || line.text.trim()) toggleMark(view, syntax, ['$', '$']);

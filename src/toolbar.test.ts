@@ -139,7 +139,7 @@ test('the table menu adds a table of the chosen size', async () => {
   expect(menu()?.querySelector('output')?.textContent).toBe('2 × 2');
   (document.activeElement as HTMLElement).click();
   await until(() => expect(text()).toBe(
-    'one two\n\n| Column 1 | Column 2 |\n| -------- | -------- |\n|          |          |'));
+    'one two\n\n| Column 1 | Column 2 |\n|----------|----------|\n|          |          |'));
 });
 
 test('an image is written as a path from the document', async () => {
@@ -163,8 +163,11 @@ test.each([
 });
 
 test('formatting waits for the editor: not in the view, not under a dialog', async () => {
+  button('bold').focus();
   press('e', { ctrlKey: true });
   await until(() => expect(document.body.classList.contains('viewing')).toBe(true));
+  // The button that had the Tab stop is hidden now.
+  expect(button('explorer').tabIndex).toBe(0);
   press('b', { ctrlKey: true });
   expect(document.querySelector('.notice')?.textContent).toContain('Switch to the editor');
   press('e', { ctrlKey: true });
@@ -174,6 +177,27 @@ test('formatting waits for the editor: not in the view, not under a dialog', asy
   await vi.dynamicImportSettled();
   expect(text()).toBe('one two');
   press('Escape');
+});
+
+test('in a field, the formatting shortcuts leave the text alone', async () => {
+  press('h', { ctrlKey: true });
+  await until(() => expect(document.activeElement).toBeInstanceOf(HTMLInputElement));
+  for (const key of ['b', 'i', 'H']) press(key, { ctrlKey: true, shiftKey: key === 'H' });
+  await vi.dynamicImportSettled();
+  expect(text()).toBe('one two');
+  press('Escape');
+});
+
+test('an image doesn\'t land in a document that was opened while it was picked', async () => {
+  pickImage.mockImplementationOnce(() => {
+    void openFile('/home/me/other.md');
+    return '/home/me/pictures/my cat.png';
+  });
+  const before = pickImage.mock.calls.length;
+  button('image').click();
+  await until(() => expect(pickImage.mock.calls.length).toBe(before + 1));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(text()).toBe('one two');
 });
 
 test('Vim keeps its own Ctrl+B and Ctrl+I', async () => {

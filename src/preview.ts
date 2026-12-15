@@ -5,7 +5,7 @@ import type { Editor } from './editor';
 import { currentPath } from './files';
 import { escapeHtml, type Format, type RenderOptions } from './formats/registry';
 import { highlightCode } from './highlight';
-import { linkTarget } from './links';
+import { known, linkTarget } from './links';
 import { notice } from './notice';
 import { previewContent } from './preview-images';
 import { findInVault } from './vault';
@@ -211,25 +211,30 @@ export function leaveView(keepPosition = true): void {
   }
 }
 
+/** Scrolls to an element by its id, or to a heading by its text. */
+export function scrollToId(target: string): void {
+  if (!target) return;
+  const id = CSS.escape(target);
+  const heading = () => Array.from(pane?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])
+    .find((el) => el.textContent.trim().toLowerCase() === target.trim().toLowerCase());
+  (pane?.querySelector(`[id="${id}"], [name="${id}"]`) ?? heading())?.scrollIntoView();
+}
+
 /** Links never open inside the window: links within the document scroll to
     their target, web links go to the system browser, and documents Textio
     knows open in a new Textio window. Nothing is handed to another program. */
 async function follow(href: string, inVault?: string): Promise<void> {
   const link = linkTarget(href, currentPath());
   if (link.to === 'here') {
-    if (!link.id) return;
-    const id = CSS.escape(link.id);
-    const heading = () => Array.from(pane?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])
-      .find((el) => el.textContent.trim().toLowerCase() === link.id.trim().toLowerCase());
-    (pane?.querySelector(`[id="${id}"], [name="${id}"]`) ?? heading())?.scrollIntoView();
+    scrollToId(link.id);
   } else if (link.to === 'web') {
     void openUrl(link.url);
   } else if (link.to === 'file') {
     // Checked first, because opening a path that isn't there starts a new file.
     const there = await invoke<boolean>('is_file', { path: link.path }).catch(() => false);
     const path = there ? link.path : inVault && await findInVault(inVault, currentPath());
-    if (path) {
-      void invoke('new_window', { request: { path, view: true } satisfies OpenRequest });
+    if (path && known(path)) {
+      void invoke('new_window', { request: { path, view: true, id: link.id } satisfies OpenRequest });
     } else {
       notice(`Can't open ${href}: there is no such file.`);
     }

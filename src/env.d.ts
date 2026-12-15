@@ -3,10 +3,11 @@
 import type { Theme } from './theme';
 
 declare global {
-  /** A file to open, and whether to show it rendered. */
+  /** A file to open, whether to show it rendered, and the place in it to show. */
   interface OpenRequest {
     path: string;
     view: boolean;
+    id?: string;
   }
 
   interface Window {

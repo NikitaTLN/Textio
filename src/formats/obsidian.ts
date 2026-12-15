@@ -7,18 +7,23 @@ const named = /\.[a-z\d]{1,8}$/i;
 
 /** `==text==`, with other marks allowed inside. */
 const highlight: Rule = (state, silent) => {
-  const found = /^==(?=[^\s=])((?:(?!\n\n)[^])*?[^\s=])==(?!=)/.exec(state.src.slice(state.pos, state.posMax));
-  if (!found) return false;
+  const { pos: start, posMax: end } = state;
+  if (!/^==[^\s=]/.test(state.src.slice(start, start + 3))) return false;
+  // Token by token, so a `==` in code or after a backslash doesn't end it.
+  state.pos += 2;
+  while (state.pos < end && !/^[^\s=]==(?!=)/.test(state.src.slice(state.pos - 1, state.pos + 3))) state.md.inline.skipToken(state);
+  const close = state.pos;
+  state.pos = start;
+  if (close + 2 > end) return false;
   if (!silent) {
-    const end = state.posMax;
     state.push('mark_open', 'mark', 1);
     state.pos += 2;
-    state.posMax = state.pos + found[1]!.length;
+    state.posMax = close;
     state.md.inline.tokenize(state);
     state.push('mark_close', 'mark', -1);
-    state.pos = state.posMax + 2;
     state.posMax = end;
-  } else state.pos += found[0].length;
+  }
+  state.pos = close + 2;
   return true;
 };
 
@@ -73,13 +78,24 @@ export function obsidian(md: MarkdownIt): void {
     if (!first.startsWith('%%')) return false;
     let last = startLine;
     if (first.length < 4 || first.indexOf('%%', 2) < 0) {
-      do last++;
-      while (last < endLine && !line(last).includes('%%'));
-      if (last >= endLine) return false;
+      do {
+        last++;
+        // The list item or quote it is in ends before the comment does.
+        if (last >= endLine || (line(last) && state.sCount[last]! < state.blkIndent)) return false;
+      } while (!line(last).includes('%%'));
     }
-    // With text after it on its last line, it is a comment in a paragraph.
-    if (line(last).indexOf('%%', last === startLine ? 2 : 0) !== line(last).length - 2) return false;
-    if (!silent) state.line = last + 1;
+    const rest = line(last).slice(line(last).indexOf('%%', last === startLine ? 2 : 0) + 2).trimStart();
+    // With text after it on the same line, it is a comment in a paragraph.
+    if (rest && last === startLine) return false;
+    if (silent) return true;
+    state.line = last + 1;
+    if (rest) {
+      // What follows the end of the comment is a line of its own.
+      state.line = last;
+      state.bMarks[last] = state.src.lastIndexOf(rest, state.eMarks[last]);
+      state.tShift[last] = 0;
+      state.sCount[last] = state.blkIndent;
+    }
     return true;
   }, { alt: ['paragraph'] });
 

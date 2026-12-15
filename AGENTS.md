@@ -73,7 +73,7 @@ Where the build differs from the brief, on the owner's instruction:
   `[[Note#Heading|text]]`, `![[picture.png|300]]`, and `^block-id`
   (`src/formats/obsidian.ts`). A note or picture that isn't at the written path
   is looked up by name in the vault, which is the nearest folder above the
-  document with an `.obsidian` folder in it (`src/vault.ts`). `![[Note]]` is a
+  document with an `.obsidian/app.json` in it (`src/vault.ts`). `![[Note]]` is a
   link; notes are not embedded.
 - **Sixteen built-in themes**, not four: Paper, Ink, Sepia, and Contrast; Mist,
   Meadow, Blossom, Night, Forest, and Dusk; and, in light and dark, Claude,
