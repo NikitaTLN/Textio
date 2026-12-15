@@ -81,7 +81,7 @@ describe('the sanitizer', () => {
 
   test('markdown renders file:// links', async () => {
     const { render } = await import('./formats/markdown');
-    const html = await render('[x](file:///a.md) [y](javascript:alert(1))', { math: false, frontMatter: false });
+    const html = await render('[x](file:///a.md) [y](javascript:alert(1))', { math: 'off', frontMatter: false });
     expect(sanitize(html)).toBe('<p><a href="file:///a.md">x</a> [y](javascript:alert(1))</p>\n');
   });
 

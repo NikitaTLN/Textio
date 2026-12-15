@@ -74,6 +74,13 @@ Where the build differs from the brief, on the owner's instruction:
   Textio knows (relative to the document, absolute, or `file://`) opens it in a
   new window, in the view. Other local files show a notice and stay closed; a
   link to the open document scrolls to its fragment (`src/links.ts`).
+- **Math is Typst, and on by default.** In Markdown, `$x$` is a formula in the
+  line and `$ x $` (or `$$ x $$`) a block, as in Typst. The `math` setting
+  picks `typst`, `latex` (KaTeX), or `off`. `src/math/typst.ts` is our own
+  renderer from Typst's math to MathML: the Typst compiler would make the
+  release binary about 20 MB. It knows math, not Typst's scripting
+  (`#let`, `#text(…)`). Dollars in prose stay prose, and a formula with a
+  mistake shows its source, with the reason as a tooltip.
 - **File explorer.** At the owner's request, `Ctrl+Shift+E` opens and closes a
   folder tree for browsing, filtering, creating, and renaming files and
   folders. It stays hidden until called up and loads on first use. It has no
@@ -92,7 +99,7 @@ Where the build differs from the brief, on the owner's instruction:
 
   A change that breaks a budget doesn't merge.
 - **Lazy by default.** Only the editor and the current theme load at start.
-  Renderers, highlighting, KaTeX, settings, the theme editor, the font list,
+  Renderers, highlighting, math, settings, the theme editor, the font list,
   the command palette, and the file explorer load on first use.
 - **No UI framework, no CSS framework, no bundled fonts.** Plain TypeScript, DOM,
   and CSS custom properties.
@@ -125,6 +132,7 @@ Layout:
 |---|---|
 | `src/` | Frontend. Roughly one file per feature |
 | `src/formats/` | One renderer per format for the view, plus `registry.ts` |
+| `src/math/` | Math for Markdown: the Typst renderer, its symbols, and the rules for what counts as math |
 | `src/modes/` | The editor's syntax highlighting, one file per format |
 | `src/themes/` | The built-in themes as JSON files |
 | `src-tauri/` | Rust: start-up, settings and theme loading, the font list, the command line, and the file explorer (`explorer.rs`) |
@@ -173,6 +181,10 @@ Keep this table up to date when commands change.
   highlighting is one more file in `src/modes/`, most easily with `markup()`
   from `src/modes/stream.ts`. Add the display name to `FORMATS` in
   `src-tauri/src/menu.rs` for the macOS Format menu.
+- **New math symbol or function:** symbols are lines in `src/math/symbols.txt`,
+  from Typst's own list; functions are in `functions` in `src/math/typst.ts`.
+  `src/math/reference.tsv` holds formulas with the MathML that Typst itself
+  makes of them, and a test compares the two. Add a line for new syntax.
 - **New built-in theme:** a JSON file in `src/themes/`, its id in
   `builtinThemes` in `src/theme.ts`, and a line in `BUILTIN` in
   `src-tauri/src/config.rs`. Tests fail if the three disagree, if the theme

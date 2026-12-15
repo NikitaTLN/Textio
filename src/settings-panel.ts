@@ -74,7 +74,7 @@ export const sections: { title: string; rows: Row[] }[] = [
     title: 'View',
     rows: [
       { key: 'previewWidth', label: 'Content width', kind: 'width', suggested: 68 },
-      { key: 'math', label: 'Render math ($…$)', kind: 'toggle' },
+      { key: 'math', label: 'Math ($…$)', kind: 'choice', options: [['typst', 'Typst'], ['latex', 'LaTeX'], ['off', 'Off']] },
       { key: 'showFrontMatter', label: 'Show front matter', kind: 'toggle' },
     ],
   },

@@ -1,8 +1,8 @@
 import type { Extension } from '@codemirror/state';
 
 export interface RenderOptions {
-  /** Render `$…$` and `$$…$$` as math. */
-  math: boolean;
+  /** What the math between dollar signs is written in. */
+  math: 'typst' | 'latex' | 'off';
   /** Show front matter instead of hiding it. */
   frontMatter: boolean;
 }

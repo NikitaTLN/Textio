@@ -5,7 +5,7 @@ import { highlightCode, isLoaded } from '../highlight';
 import { sanitize } from '../sanitize';
 import { formatFor, formats, type RenderOptions } from './registry';
 
-const off: RenderOptions = { math: false, frontMatter: false };
+const off: RenderOptions = { math: 'off', frontMatter: false };
 const samples = import.meta.glob<string>('../../samples/*', { query: '?raw', import: 'default', eager: true });
 const sample = (ext: string) => samples[`../../samples/sample.${ext}`]!;
 
@@ -26,7 +26,7 @@ const attacks: Record<string, string> = {
 
 describe.each(formats)('$name', ({ id, extensions }) => {
   test('renders its sample', async () => {
-    expect(await render(id, sample(extensions[0]!))).toMatchSnapshot();
+    expect(await render(id, sample(extensions[0]!), { math: 'typst', frontMatter: false })).toMatchSnapshot();
   });
 
   test('scripts, event handlers, and script links are stripped', async () => {
@@ -67,18 +67,8 @@ describe('Markdown', () => {
 
   test('front matter is hidden unless asked for', async () => {
     expect(await render('markdown', sample('md'))).not.toContain('Textio sample');
-    const shown = await render('markdown', sample('md'), { math: false, frontMatter: true });
+    const shown = await render('markdown', sample('md'), { math: 'off', frontMatter: true });
     expect(shown).toContain('<pre class="front-matter">---\ntitle: Textio sample');
-  });
-
-  test('math is rendered only when it is turned on', async () => {
-    const source = 'Euler: $e^{i\\pi} + 1 = 0$, and it costs $5 or $6.\n\n$$\n\\int_0^1 x\\,dx\n$$\n';
-    expect(await render('markdown', source)).not.toContain('<math');
-    const page = document.createElement('div');
-    page.innerHTML = await render('markdown', source, { math: true, frontMatter: false });
-    expect(page.querySelectorAll('math').length).toBe(2);
-    expect(page.querySelector('p.math math')).not.toBeNull();
-    expect(page.textContent).toContain('it costs $5 or $6.');
   });
 });
 

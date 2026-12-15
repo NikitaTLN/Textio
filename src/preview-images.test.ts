@@ -76,13 +76,13 @@ test.each([
 ])('renders a local image in .%s from %s', async (ext, source) => {
   const path = `/samples/sample.${ext}`;
   const { render } = await formatFor(path).renderer();
-  const page = previewContent(await render(source, { math: false, frontMatter: false }), path);
+  const page = previewContent(await render(source, { math: 'off', frontMatter: false }), path);
   expect(page.querySelector('img')?.getAttribute('src')).toBe('asset://localhost/%2Fsamples%2Fsample-image.svg');
 });
 
 test('plain text shows image syntax as text', async () => {
   const { render } = await formatFor('/samples/sample.txt').renderer();
-  const page = previewContent(await render('![Sample](sample-image.svg)', { math: false, frontMatter: false }), '/samples/sample.txt');
+  const page = previewContent(await render('![Sample](sample-image.svg)', { math: 'off', frontMatter: false }), '/samples/sample.txt');
   expect(page.querySelector('img')).toBeNull();
   expect(page.textContent).toBe('![Sample](sample-image.svg)');
 });
