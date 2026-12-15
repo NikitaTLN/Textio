@@ -1,0 +1,195 @@
+#toolbar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  height: var(--bar);
+  padding: 0 38px 0 8px;
+}
+
+body:has(> #mode[hidden]) > #toolbar {
+  padding-right: 8px;
+}
+
+#toolbar [role='group']:not(.toolbar-menu) {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+
+/* A thin line between groups that follow each other. */
+#toolbar > [role='group'] + .toolbar-text::before,
+#toolbar > .toolbar-text > [role='group'] + [role='group']::before {
+  content: '';
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--border);
+}
+
+#toolbar > .toolbar-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+  --fade-left: #000;
+  --fade-right: #000;
+  -webkit-mask-image: linear-gradient(to right, var(--fade-left), #000 24px, #000 calc(100% - 24px), var(--fade-right));
+  mask-image: linear-gradient(to right, var(--fade-left), #000 24px, #000 calc(100% - 24px), var(--fade-right));
+}
+
+#toolbar > .toolbar-text::-webkit-scrollbar {
+  display: none;
+}
+
+#toolbar > .more-left {
+  --fade-left: transparent;
+}
+
+#toolbar > .more-right {
+  --fade-right: transparent;
+}
+
+#toolbar > .toolbar-end {
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+/* There is no text to change in the view. */
+body.viewing > #toolbar > .toolbar-text {
+  visibility: hidden;
+}
+
+#toolbar button {
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+#toolbar button[data-id] {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 6px;
+  transition: color 120ms ease-out, background-color 120ms ease-out;
+}
+
+#toolbar svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#toolbar button[data-id]:is(:hover, :focus-visible) {
+  background: var(--surface);
+  color: var(--text);
+}
+
+#toolbar button[data-id]:is(:active, [aria-expanded='true']),
+body.exploring > #toolbar [data-id='explorer'] {
+  background: var(--selection);
+  color: var(--text);
+}
+
+#toolbar button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.toolbar-menu {
+  position: fixed;
+  top: calc(var(--bar) + 2px);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+}
+
+.toolbar-menu[role='menu'] {
+  display: grid;
+  min-width: 148px;
+}
+
+#toolbar .toolbar-menu [role='menuitem'] {
+  padding: 4px 10px;
+  border-radius: 5px;
+  color: var(--text);
+  line-height: 1.5;
+  text-align: left;
+}
+
+#toolbar .toolbar-menu [role='menuitem']:is(:hover, :focus) {
+  outline: none;
+  background: var(--selection);
+}
+
+#toolbar .level-1 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+#toolbar .level-2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+#toolbar .level-3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.toolbar-menu .sizes {
+  display: grid;
+  grid-template-columns: repeat(6, 22px);
+  padding: 4px;
+}
+
+#toolbar .sizes button {
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  outline: none;
+}
+
+.toolbar-menu .sizes button::before {
+  content: '';
+  display: block;
+  height: 100%;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--background);
+}
+
+.toolbar-menu .sizes .on::before {
+  border-color: var(--accent);
+  background: var(--selection);
+}
+
+.toolbar-menu output {
+  display: block;
+  padding: 0 4px 4px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #toolbar button[data-id] {
+    transition: none;
+  }
+}

@@ -2,11 +2,11 @@ import { baseName } from './files';
 import { formats } from './formats/registry';
 
 /** Where a link in the view goes. `here` scrolls to an id in the open
-    document (none when `id` is empty); `none` does nothing but show `why`. */
+    document (none when `id` is empty), and `file` to one in another; `none` does nothing but show `why`. */
 export type LinkTarget =
   | { to: 'here'; id: string }
   | { to: 'web'; url: string }
-  | { to: 'file'; path: string }
+  | { to: 'file'; path: string; id: string }
   | { to: 'none'; why?: string };
 
 const decode = (text: string) => {
@@ -32,6 +32,12 @@ function resolve(dir: string, rel: string, windows: boolean): string {
   if (windows && dir.startsWith('\\\\')) return `\\\\${parts.slice(1).join('\\')}`;
   // A POSIX path starts with an empty part, so it gets its leading `/` back.
   return parts.length === 1 && parts[0] === '' ? '/' : parts.join(windows ? '\\' : '/');
+}
+
+/** Whether a file is in a format Textio knows. */
+export function known(path: string): boolean {
+  const ext = /\.([^.\\/]+)$/.exec(path)?.[1]?.toLowerCase();
+  return formats.some((f) => ext !== undefined && f.extensions.includes(ext));
 }
 
 /** What clicking `href` in the view of the document at `doc` (null while
@@ -67,9 +73,6 @@ export function linkTarget(href: string, doc: string | null): LinkTarget {
   const self = doc !== null && resolve(doc, '', windowsAbsolute(doc));
   if (self === full || (windows && self && self.toLowerCase() === full.toLowerCase())) return { to: 'here', id };
 
-  const ext = /\.([^.\\/]+)$/.exec(full)?.[1]?.toLowerCase();
-  if (!formats.some((f) => ext !== undefined && f.extensions.includes(ext))) {
-    return { to: 'none', why: `Textio doesn't open ${baseName(full)}.` };
-  }
-  return { to: 'file', path: full };
+  if (!known(full)) return { to: 'none', why: `Textio doesn't open ${baseName(full)}.` };
+  return { to: 'file', path: full, id };
 }

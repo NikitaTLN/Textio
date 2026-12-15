@@ -4,6 +4,9 @@ import { Tag, tags as t } from '@lezer/highlight';
 /** A comment in the markup itself, as opposed to one inside a code block. */
 export const markupComment = Tag.define();
 
+/** Text marked with a highlighter, as `==this==` is. */
+export const highlighted = Tag.define();
+
 /** The editor's colors, all from the theme. The same code colors are used for
     code blocks in the view (see preview.css). */
 export const highlighting = syntaxHighlighting(
@@ -17,6 +20,7 @@ export const highlighting = syntaxHighlighting(
     { tag: t.quote, color: 'var(--syntax-quote)' },
     { tag: [t.processingInstruction, t.contentSeparator, t.labelName, t.meta], color: 'var(--syntax-list-marker)' },
     { tag: markupComment, color: 'var(--syntax-comment)' },
+    { tag: highlighted, backgroundColor: 'color-mix(in srgb, #ffd000 30%, transparent)', borderRadius: '2px' },
 
     { tag: t.comment, color: 'var(--code-comment)' },
     { tag: [t.keyword, t.modifier, t.tagName], color: 'var(--code-keyword)' },

@@ -1,13 +1,14 @@
 import type { Text as DocumentText } from '@codemirror/state';
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type { Editor } from './editor';
 import { currentPath } from './files';
 import { escapeHtml, type Format, type RenderOptions } from './formats/registry';
 import { highlightCode } from './highlight';
-import { linkTarget } from './links';
+import { known, linkTarget } from './links';
 import { notice } from './notice';
 import { previewContent } from './preview-images';
+import { findInVault } from './vault';
 import './preview.css';
 
 export interface Source {
@@ -210,27 +211,51 @@ export function leaveView(keepPosition = true): void {
   }
 }
 
+/** Scrolls to an element by its id, or to a heading by its text. */
+export function scrollToId(target: string, behavior: ScrollBehavior = 'auto'): void {
+  if (!target) return;
+  const id = CSS.escape(target);
+  const heading = () => Array.from(pane?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])
+    .find((el) => el.textContent.trim().toLowerCase() === target.trim().toLowerCase());
+  (pane?.querySelector(`[id="${id}"], [name="${id}"]`) ?? heading())?.scrollIntoView({ behavior });
+}
+
 /** Links never open inside the window: links within the document scroll to
     their target, web links go to the system browser, and documents Textio
     knows open in a new Textio window. Nothing is handed to another program. */
-async function follow(href: string): Promise<void> {
+async function follow(href: string, inVault?: string): Promise<void> {
   const link = linkTarget(href, currentPath());
   if (link.to === 'here') {
-    if (!link.id) return;
-    const id = CSS.escape(link.id);
-    pane?.querySelector(`[id="${id}"], [name="${id}"]`)?.scrollIntoView();
+    scrollToId(link.id);
   } else if (link.to === 'web') {
     void openUrl(link.url);
   } else if (link.to === 'file') {
     // Checked first, because opening a path that isn't there starts a new file.
-    if (await invoke<boolean>('is_file', { path: link.path }).catch(() => false)) {
-      void invoke('new_window', { request: { path: link.path, view: true } satisfies OpenRequest });
+    const there = await invoke<boolean>('is_file', { path: link.path }).catch(() => false);
+    const path = there ? link.path : inVault && await findInVault(inVault, currentPath());
+    if (path && known(path)) {
+      void invoke('new_window', { request: { path, view: true, id: link.id } satisfies OpenRequest });
     } else {
       notice(`Can't open ${href}: there is no such file.`);
     }
   } else if (link.why) {
     notice(link.why);
   }
+}
+
+/** A picture that isn't next to the document may be elsewhere in its vault.
+    One that can't be found leaves its description. */
+async function missing(image: HTMLImageElement): Promise<void> {
+  const name = image.dataset.vault;
+  if (name) {
+    delete image.dataset.vault;
+    const path = await findInVault(name, currentPath());
+    if (path) {
+      image.src = convertFileSrc(path);
+      return;
+    }
+  }
+  image.replaceWith(image.alt);
 }
 
 function create(): HTMLElement {
@@ -249,13 +274,14 @@ function create(): HTMLElement {
     if (e.key === 'Escape') leaveView();
   });
   el.addEventListener('error', (e) => {
-    if (e.target instanceof HTMLImageElement) e.target.replaceWith(e.target.alt);
+    if (e.target instanceof HTMLImageElement) void missing(e.target);
   }, true);
   el.addEventListener('click', (e) => {
-    const href = (e.target as Element).closest('a')?.getAttribute('href');
-    if (href == null) return;
+    const a = (e.target as Element).closest('a');
+    const href = a?.getAttribute('href');
+    if (!a || href == null) return;
     e.preventDefault();
-    void follow(href);
+    void follow(href, a.dataset.vault);
   });
   document.body.append(el);
   return el;

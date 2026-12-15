@@ -120,6 +120,80 @@
   font-size: 12px;
 }
 
+:where(body > .panel).settings .row > :first-child small {
+  display: block;
+}
+
+:where(body > .panel).settings .row:has(> .switch) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:where(body > .panel).settings .buttons-row {
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 8px 12px;
+}
+
+:where(body > .panel).settings .buttons-row > .chips {
+  justify-self: stretch;
+  display: grid;
+  gap: 10px;
+}
+
+:where(body > .panel).settings .chips > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:where(body > .panel).settings .chips h3 {
+  flex: 0 0 100%;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+:where(body > .panel).settings .chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 7px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+:where(body > .panel).settings .chip[aria-pressed='true'] {
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--text);
+}
+
+:where(body > .panel).settings .chip:not(:disabled):hover {
+  border-color: var(--text-muted);
+}
+
+:where(body > .panel).settings .chip:disabled {
+  cursor: default;
+}
+
+:where(body > .panel).settings .chips.off {
+  opacity: 0.5;
+}
+
+:where(body > .panel).settings .chip svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 :where(body > .panel).settings .switch {
   width: 36px;
   height: 20px;

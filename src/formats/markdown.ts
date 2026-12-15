@@ -1,5 +1,6 @@
 import createMarkdownIt, { type MarkdownIt } from 'markdown-it';
 import footnote from 'markdown-it-footnote';
+import { obsidian } from './obsidian';
 import { escapeHtml, type Render, type RenderOptions } from './registry';
 
 /** GFM task lists: `- [ ]` and `- [x]` become disabled checkboxes. */
@@ -21,7 +22,7 @@ function taskLists(md: MarkdownIt): void {
 }
 
 function create(): MarkdownIt {
-  const md = new createMarkdownIt({ html: true, linkify: true }).use(footnote).use(taskLists);
+  const md = new createMarkdownIt({ html: true, linkify: true }).use(footnote).use(taskLists).use(obsidian);
   // markdown-it refuses file:// links; the view opens them in Textio.
   const valid = md.validateLink;
   md.validateLink = (url) => /^file:/i.test(url) || valid(url);

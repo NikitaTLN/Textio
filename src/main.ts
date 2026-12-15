@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Action } from './actions';
+import type { Command } from './formatting';
 import { createEditor, type EditorOptions } from './editor';
 import {
   adoptRecent,
@@ -46,6 +47,9 @@ for (const slot of slots) {
 const theme = () => pickTheme(settings().mode, themes, systemDark.matches);
 applyTheme(theme());
 
+const reserveToolbar = () => document.body.classList.toggle('tools', !settings().zen);
+reserveToolbar();
+
 let editorOptions: EditorOptions = settings();
 const editor = createEditor(document.getElementById('editor')!, editorOptions);
 
@@ -60,6 +64,7 @@ const source = {
 // Everything below the editor loads the first time it is called up.
 let preview: typeof import('./preview') | undefined;
 let status: typeof import('./status') | undefined;
+let toolbar: typeof import('./toolbar') | undefined;
 let explorer: typeof import('./explorer') | undefined;
 const loadExplorer = async () => (explorer ??= await import('./explorer'));
 
@@ -101,6 +106,7 @@ function setFormat(next: Format): void {
   format = next;
   void preview?.refreshView();
   status?.refreshStatus();
+  toolbar?.refreshToolbar();
   if (!starting) void applyLanguage();
 }
 
@@ -130,6 +136,8 @@ async function openRequest(request: OpenRequest): Promise<void> {
   if (!pristine()) return void invoke('new_window', { request });
   await openFile(request.path, { create: true });
   await setView(request.view);
+  // At once: pictures that load during a smooth scroll would move its target.
+  if (request.id && preview?.viewing()) preview.scrollToId(request.id, 'instant');
 }
 
 /** Takes the files the OS handed to the running app, one at a time. */
@@ -137,8 +145,9 @@ async function openPending(): Promise<void> {
   for (let request; (request = await invoke<OpenRequest | null>('take_open_request')); ) await openRequest(request);
 }
 
-// The one button on screen: an eye to read the document, code brackets to go
-// back to its text. Which icon shows follows the mode, in style.css.
+// The one button that stays in Zen mode: an eye to read the document, code
+// brackets to go back to its text. Which icon shows follows the mode, in
+// style.css.
 const modeButton = document.createElement('button');
 modeButton.id = 'mode';
 modeButton.type = 'button';
@@ -178,6 +187,35 @@ if (typeof ResizeObserver !== 'undefined') {
 
 async function showStatus(): Promise<void> {
   (status ??= await import('./status')).setStatus(source, settings().statusLine);
+}
+
+const focusDocument = () =>
+  preview?.viewing() ? document.getElementById('preview')?.focus({ preventScroll: true }) : editor.view.focus();
+
+async function showToolbar(): Promise<void> {
+  if (settings().zen) return toolbar?.refreshToolbar();
+  toolbar ??= await import('./toolbar');
+  toolbar.showToolbar({
+    actions: fixed,
+    format: () => format,
+    insertTable: (columns, rows) => write('table', { columns, rows }),
+    focus: focusDocument,
+  });
+}
+
+async function toggleZen(): Promise<void> {
+  const zen = !settings().zen;
+  if (zen && document.body.classList.contains('exploring')) await explorer?.toggleExplorer();
+  setSetting('zen', zen);
+  if (zen) notice(`Zen mode. Press ${keyLabel('Mod-.')} to bring the toolbar back.`);
+}
+
+/** Runs a formatting command on the text. */
+async function write(command: Command, table?: { columns: number; rows: number }): Promise<void> {
+  // A shortcut works while a dialog is open too.
+  if (document.querySelector('body > [role="dialog"]')) return;
+  if (preview?.viewing()) return notice('Switch to the editor to change the text.');
+  await (await import('./format-text')).formatText(source, command, table);
 }
 
 async function find(replace: boolean): Promise<void> {
@@ -230,9 +268,31 @@ const fixed: Action[] = [
   { title: 'Switch Between Edit and View', keys: ['Mod-e'], run: toggleView },
   { title: 'Find', keys: ['Mod-f'], run: () => find(false) },
   { title: 'Replace', keys: isMac ? ['Mod-Alt-f'] : ['Mod-h'], run: () => find(true) },
+  { title: 'Bold', keys: ['Mod-b'], run: () => write('bold') },
+  { title: 'Italic', keys: ['Mod-i'], run: () => write('italic') },
+  { title: 'Strikethrough', run: () => write('strike') },
+  { title: 'Highlight', keys: ['Mod-Shift-h'], run: () => write('highlight') },
+  { title: 'Inline Code', run: () => write('code') },
+  { title: 'Hidden Comment', run: () => write('comment') },
+  { title: 'Heading 1', run: () => write('heading1') },
+  { title: 'Heading 2', run: () => write('heading2') },
+  { title: 'Heading 3', run: () => write('heading3') },
+  { title: 'Normal Text', run: () => write('heading0') },
+  { title: 'Bullet List', run: () => write('bullets') },
+  { title: 'Numbered List', run: () => write('numbers') },
+  { title: 'Task List', run: () => write('tasks') },
+  { title: 'Quote', run: () => write('quote') },
+  { title: 'Insert Link', run: () => write('link') },
+  { title: 'Insert Image…', run: () => write('image') },
+  { title: 'Insert Table', run: () => write('table') },
+  { title: 'Insert Code Block', run: () => write('codeblock') },
+  { title: 'Insert Math', run: () => write('math') },
+  { title: 'Insert Callout', run: () => write('callout') },
+  { title: 'Insert Horizontal Line', run: () => write('rule') },
   { title: 'Command Palette', keys: ['Mod-k'], run: palette },
   { title: 'Settings', keys: ['Mod-,'], run: openSettings },
   { title: 'Themes', run: openThemes },
+  { title: 'Toggle Zen Mode', keys: ['Mod-.'], run: toggleZen },
   { title: 'Toggle Status Line', keys: ['Mod-/'], run: () => setSetting('statusLine', !settings().statusLine) },
   { title: 'Toggle Vim Keys', run: () => setSetting('vimKeys', !settings().vimKeys) },
   { title: 'Toggle Focus Mode', run: () => setSetting('focusMode', !settings().focusMode) },
@@ -308,8 +368,12 @@ window.addEventListener(
     const keys = shortcut(e);
     const action = keys && fixed.find((a) => a.keys?.includes(keys));
     if (!action) return;
+    // Vim pages up and jumps forward with these where Ctrl is the main modifier.
+    if (!isMac && settings().vimKeys && (keys === 'Mod-b' || keys === 'Mod-i')) return;
     e.preventDefault();
     e.stopPropagation();
+    // In a field, such as Find, the marks would land in the text behind it.
+    if (/^Mod-(?:b|i|Shift-h)$/.test(keys) && document.activeElement instanceof HTMLInputElement) return;
     void action.run();
   },
   true,
@@ -365,9 +429,16 @@ onSettingChange((key) => {
   else if (key === 'focusMode' || key === 'typewriter') void applyWriting();
   else if (key === 'autosave' && settings().autosave) void autosave();
   else if (key === 'statusLine') void showStatus();
+  else if (key === 'zen') {
+    reserveToolbar();
+    void showToolbar();
+  } else if (key === 'hiddenButtons') toolbar?.refreshToolbar();
   else if (key === 'explorerHidden' || key === 'explorerFilter') void explorer?.refreshExplorer();
   else if (key === 'modeButton') modeButton.hidden = !settings().modeButton;
-  else if (key === 'math' || key === 'showFrontMatter') void preview?.refreshView(true);
+  else if (key === 'math' || key === 'showFrontMatter') {
+    void preview?.refreshView(true);
+    toolbar?.refreshToolbar();
+  }
   else if (key === 'defaultFormat' && currentPath() === null) setFormat(formatOf(null));
   else if (editorKeys.has(key) && editorOptions !== settings()) {
     // A settings reset can change several editor options at once.
@@ -435,6 +506,8 @@ async function start(): Promise<void> {
     // so by then the editor is on screen and takes input.
     requestAnimationFrame(() => setTimeout(() => void invoke('startup_done')));
   }
+  // The editor takes input first. The buttons follow in the next frame.
+  requestAnimationFrame(() => setTimeout(() => void showToolbar()));
 
   void appWindow.listen('settings-saved', (event) => adoptSettings(event.payload));
   void appWindow.listen('theme-saved', (event) => {

@@ -7,6 +7,10 @@ export interface Settings {
   mode: 'light' | 'dark' | 'system';
   lightTheme: string;
   darkTheme: string;
+  /** Nothing but the text: no toolbar. */
+  zen: boolean;
+  /** The toolbar buttons that are left out, by id. */
+  hiddenButtons: readonly string[];
   statusLine: boolean;
   /** Show the button in the corner that switches between edit and view. */
   modeButton: boolean;
@@ -71,6 +75,8 @@ export const defaults: Settings = {
   mode: 'system',
   lightTheme: 'paper',
   darkTheme: 'ink',
+  zen: false,
+  hiddenButtons: ['code', 'comment', 'callout', 'rule'],
   statusLine: false,
   modeButton: true,
   zoom: 1,
@@ -122,6 +128,8 @@ export const valid: { [K in keyof Settings]: (v: unknown) => boolean } = {
   mode: (v) => v === 'light' || v === 'dark' || v === 'system',
   lightTheme: isString,
   darkTheme: isString,
+  zen: isBoolean,
+  hiddenButtons: (v) => Array.isArray(v) && v.every(isString),
   statusLine: isBoolean,
   modeButton: isBoolean,
   zoom: inRange(0.5, 3),
@@ -252,8 +260,11 @@ const listeners: ((key: keyof Settings) => void)[] = [];
 /** The settings in use. */
 export const settings = (): Settings => current;
 
+// Lists read from a file or another window are never the same object.
+const same = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && JSON.stringify(a) === JSON.stringify(b));
+
 function replace(next: Settings): void {
-  const changed = (Object.keys(defaults) as (keyof Settings)[]).filter((key) => next[key] !== current[key]);
+  const changed = (Object.keys(defaults) as (keyof Settings)[]).filter((key) => !same(next[key], current[key]));
   if (!changed.length) return;
   current = next;
   applySettings(current);

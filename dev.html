@@ -58,7 +58,8 @@
           }
           if (cmd === 'write_file') disk().set(args.path, { text: args.text });
           if (cmd === 'plugin:path|dirname') return dirname(args.path);
-          if (cmd === 'plugin:dialog|open') return args.options.directory ? '/samples' : null;
+          // Set window.openFrom to a path to play the user picking one in an open dialog.
+          if (cmd === 'plugin:dialog|open') return args.options.directory ? '/samples' : window.openFrom ?? null;
           if (cmd === 'plugin:dialog|message') return window.unsavedAnswer ?? 'Cancel';
           if (cmd === 'explorer_list') {
             if (!disk().get(args.folder)?.directory || args.folder === '/samples/unreadable') throw "Can't read folder";

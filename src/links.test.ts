@@ -6,7 +6,7 @@ import { sanitize } from './sanitize';
 
 const doc = '/Users/x/notes/readme.md';
 const win = 'C:\\Users\\x\\notes\\readme.md';
-const file = (path: string) => ({ to: 'file', path });
+const file = (path: string, id = '') => ({ to: 'file', path, id });
 
 describe('linkTarget', () => {
   test.each([
@@ -21,8 +21,7 @@ describe('linkTarget', () => {
     ['file://localhost/Users/y/a.md', '/Users/y/a.md'],
     ['file:../a.org', '/Users/x/a.org'],
     ['my%20notes.md', '/Users/x/notes/my notes.md'],
-    ['a.md#usage', '/Users/x/notes/a.md'],
-    ['a.md?plain=1#usage', '/Users/x/notes/a.md'],
+    ['a.md?plain=1', '/Users/x/notes/a.md'],
     ['A.MD', '/Users/x/notes/A.MD'],
   ])('%s from a POSIX document opens %s', (href, path) => {
     expect(linkTarget(href, doc)).toEqual(file(path));
@@ -39,6 +38,11 @@ describe('linkTarget', () => {
     ['\\\\server\\share\\a.md', '\\\\server\\share\\a.md'],
   ])('%s from a Windows document opens %s', (href, path) => {
     expect(linkTarget(href, win)).toEqual(file(path));
+  });
+
+  test('a link can name a place in another document', () => {
+    expect(linkTarget('a.md#usage', doc)).toEqual(file('/Users/x/notes/a.md', 'usage'));
+    expect(linkTarget('a.md?plain=1#Part%20two', doc)).toEqual(file('/Users/x/notes/a.md', 'Part two'));
   });
 
   test('a link to the document itself scrolls instead', () => {

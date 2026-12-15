@@ -51,9 +51,15 @@ test('the caret clears the corner button whether or not WebKit reserved a scroll
   const width = vi.spyOn(view.scrollDOM, 'clientWidth', 'get');
   const right = () => Math.max(...view.state.facet(EditorView.scrollMargins).map((get) => get(view)?.right ?? 0));
   width.mockReturnValue(innerWidth);
+  // The button stands in the toolbar when there is one.
+  expect(right()).toBe(0);
+  setSetting('zen', true);
   expect(right()).toBe(44);
   document.body.style.setProperty('--scrollbar', '17px');
-  onTestFinished(() => { document.body.style.removeProperty('--scrollbar'); });
+  onTestFinished(() => {
+    document.body.style.removeProperty('--scrollbar');
+    setSetting('zen', false);
+  });
   expect(right()).toBe(61);
   width.mockReturnValue(innerWidth - 17);
   expect(right()).toBe(44);

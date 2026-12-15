@@ -55,6 +55,20 @@ $ f(x) &= integral_0^x sqrt(1 + t^2) dif t \
 
 It still costs $5 or $6.
 
+## Obsidian extras
+
+A ==highlight==, a link to [[sample.txt|another note]], and a picture by name:
+
+![[sample-image.svg|120]]
+
+> [!tip] A callout
+> Kinds such as `note`, `tip`, and `warning` each get their own color.
+
+> [!warning]- A folded one
+> It opens with a click.
+
+%% This comment only shows in the editor. %%
+
 A claim that needs a source.[^1]
 
 ---

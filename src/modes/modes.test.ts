@@ -4,7 +4,7 @@ import { highlightTree, tagHighlighter, tags as t } from '@lezer/highlight';
 import { GFM, parser } from '@lezer/markdown';
 import { expect, test } from 'vitest';
 import { formats } from '../formats/registry';
-import { markupComment } from '../syntax';
+import { highlighted, markupComment } from '../syntax';
 
 const names = tagHighlighter([
   { tag: t.heading, class: 'heading' },
@@ -15,6 +15,7 @@ const names = tagHighlighter([
   { tag: t.quote, class: 'quote' },
   { tag: t.processingInstruction, class: 'marker' },
   { tag: markupComment, class: 'markup-comment' },
+  { tag: highlighted, class: 'highlighted' },
   { tag: t.comment, class: 'code-comment' },
   { tag: t.keyword, class: 'keyword' },
   { tag: t.string, class: 'string' },
@@ -43,6 +44,15 @@ test('Markdown markup is highlighted', async () => {
   expect(found.quote?.join('')).toContain('quoted');
   expect(found.marker).toContain('-');
   expect(found['markup-comment']).toEqual(['<!-- note -->']);
+});
+
+test('Obsidian marks are highlighted in Markdown', async () => {
+  const found = await highlight('markdown', 'so ==very **much** more== here, %%a *note*%% and [[My note|shown]]\n\nif a == b and c == d\n');
+  expect(found.highlighted?.join('')).toBe('==very **much** more==');
+  expect(found.strong).toContain('much');
+  expect(found['markup-comment']).toEqual(['%%a *note*%%']);
+  expect(found.link).toEqual(['[[My note|shown]]']);
+  expect(found.emphasis).toBeUndefined();
 });
 
 test('long runs of prose preserve the Markdown and GFM inline syntax tree', async () => {

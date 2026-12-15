@@ -31,7 +31,7 @@ test('macOS menu shortcuts match the palette without collisions', () => {
 
 test('menu checkmarks use the same defaults as settings', () => {
   const toggles = [...menu.matchAll(/\btoggle\(\s*"[^"]+",\s*"[^"]+",\s*(?:None|Some\("[^"]+"\)),\s*"([^"]+)",\s*(true|false)/g)];
-  expect(toggles).toHaveLength(7);
+  expect(toggles).toHaveLength(8);
   for (const [, setting, checked] of toggles) {
     expect(defaults[setting as keyof Settings]).toBe(checked === 'true');
   }
