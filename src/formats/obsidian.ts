@@ -7,20 +7,26 @@ const named = /\.[a-z\d]{1,8}$/i;
 
 /** `==text==`, with other marks allowed inside. */
 const highlight: Rule = (state, silent) => {
-  const { pos: start, posMax: end } = state;
-  if (!/^==[^\s=]/.test(state.src.slice(start, start + 3))) return false;
-  // Token by token, so a `==` in code or after a backslash doesn't end it.
+  const { src, pending, pos: start, posMax: end } = state;
+  if (!/^==[^\s=]/.test(src.slice(start, start + 3))) return false;
+  // Token by token, so a `==` in code or after a backslash doesn't end it. One
+  // after a web address does: without pending text, addresses aren't links yet.
+  state.pending = '';
   state.pos += 2;
-  while (state.pos < end && !/^[^\s=]==(?!=)/.test(state.src.slice(state.pos - 1, state.pos + 3))) state.md.inline.skipToken(state);
+  while (state.pos < end && !/^[^\s=]==(?!=)/.test(src.slice(state.pos - 1, state.pos + 3))) state.md.inline.skipToken(state);
   const close = state.pos;
+  state.pending = pending;
   state.pos = start;
   if (close + 2 > end) return false;
   if (!silent) {
     state.push('mark_open', 'mark', 1);
     state.pos += 2;
     state.posMax = close;
+    // A web address reads on to the end of the text, so that has to be here.
+    state.src = src.slice(0, close);
     state.md.inline.tokenize(state);
     state.push('mark_close', 'mark', -1);
+    state.src = src;
     state.posMax = end;
   }
   state.pos = close + 2;

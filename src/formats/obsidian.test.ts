@@ -31,6 +31,13 @@ describe('highlights', () => {
     expect(el.querySelector('mark math')).not.toBeNull();
   });
 
+  test.each(['Read ==https://a.example== now', 'See the site ==at https://a.example== now', '==https://a.example/?b==c now'])(
+    'a web address in one ends with it: %j', async (source) => {
+      const el = await page(source);
+      expect(el.querySelector('mark a')?.getAttribute('href')).toBe(/https[^=]*/.exec(source)![0]);
+      expect(el.textContent!.trim()).toBe(source.replaceAll('==', ''));
+    });
+
   test('equal signs in code or after a backslash don\'t end one', async () => {
     expect((await page('==if `a==b` then==')).querySelector('mark')?.textContent).toBe('if a==b then');
     expect((await page('==a \\== b==')).querySelector('mark')?.textContent).toBe('a == b');
