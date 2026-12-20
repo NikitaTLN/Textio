@@ -772,8 +772,8 @@ export const toggleExplorer = () => panel().toggle();
 export const refreshExplorer = () => explorer?.refresh();
 export const documentUpdated = (path: string | null, saved?: boolean) => explorer?.documentUpdated(path, saved);
 
-export async function openFolder(): Promise<void> {
-  const chosen = await open({ directory: true, multiple: false });
+export async function openFolder(path?: string): Promise<void> {
+  const chosen = path ?? await open({ directory: true, multiple: false });
   if (typeof chosen !== 'string') return;
   await panel().show(false);
   await panel().setRoot(chosen);

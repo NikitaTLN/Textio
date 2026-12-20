@@ -44,8 +44,9 @@ Where the build differs from the brief, on the owner's instruction:
 - **macOS is supported** next to Linux and Windows.
 - **A macOS system menu bar** offers every command palette action, recent
   files, and checkmarks for settings that can be toggled from the menu.
-- **A command line:** `textio [--view] [file]` (`src-tauri/src/cli.rs`). On
-  macOS a run from a terminal hands the file to the running app with `open`
+- **A command line:** `textio [--view] [file-or-folder]` (`src-tauri/src/cli.rs`).
+  Existing folders open in the file explorer. `textio .` opens the current folder.
+  On macOS a run from a terminal hands the path to the running app with `open`
   and a `textio://` link, and exits; the app receives it as an "opened" event.
 - **Theme edits save themselves.** The theme editor has no Save button, like
   the rest of the app: a change shows at once and is written to the theme's
