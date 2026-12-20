@@ -7,7 +7,7 @@ explorer, searchable commands, and settings a shortcut away.
 
 [Website](https://nikitatln.github.io/Textio/) · [GitHub Releases](https://github.com/NikitaTLN/Textio/releases) · [SHA-256 checksums](https://nikitatln.github.io/Textio/downloads/SHA256SUMS.txt)
 
-## Download Textio 0.1.0
+## Download Textio 0.2.0
 
 | Platform | Download | Installation |
 |---|---|---|
