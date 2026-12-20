@@ -130,17 +130,17 @@ async function setView(on: boolean): Promise<void> {
   if ((preview?.viewing() ?? false) !== on) await toggleView();
 }
 
-/** Opens a file the command line or the OS asked for: here when this window
-    is still empty, in a new window when it isn't. */
+/** Open a requested file or folder here if the window is still empty. */
 async function openRequest(request: OpenRequest): Promise<void> {
   if (!pristine()) return void invoke('new_window', { request });
+  if ('folder' in request) return (await loadExplorer()).openFolder(request.path);
   await openFile(request.path, { create: true });
   await setView(request.view);
   // At once: pictures that load during a smooth scroll would move its target.
   if (request.id && preview?.viewing()) preview.scrollToId(request.id, 'instant');
 }
 
-/** Takes the files the OS handed to the running app, one at a time. */
+/** Takes the requests the OS handed to the running app, one at a time. */
 async function openPending(): Promise<void> {
   for (let request; (request = await invoke<OpenRequest | null>('take_open_request')); ) await openRequest(request);
 }
@@ -495,7 +495,7 @@ async function start(): Promise<void> {
   // Apply highlighting to the document that finished opening, if it has text.
   starting = false;
   void applyLanguage();
-  if (!preview?.viewing()) editor.view.focus();
+  if (!preview?.viewing() && !document.body.classList.contains('exploring')) editor.view.focus();
   if (boot.notices.length) notice(boot.notices.join(' '));
   if (settings().vimKeys) void applyVim();
   if (settings().focusMode || settings().typewriter) void applyWriting();

@@ -148,8 +148,10 @@ Settings apply immediately and each section can be reset. Textio stores them in
 
 ## From the terminal
 
-Run `textio notes.md` to edit a file or `textio --view notes.md` to open it for
-reading. A new path is created when you save the document.
+Run `textio .` to browse the current folder in the file explorer, or
+`textio "My notes"` to open another folder. Run `textio notes.md` to edit a file
+or `textio --view notes.md` to open it for reading. If the path doesn't exist,
+Textio creates a file when you save the document.
 
 On macOS, with Textio in Applications and `~/.local/bin` on your `PATH`:
 

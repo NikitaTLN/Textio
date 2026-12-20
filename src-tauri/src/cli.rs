@@ -1,15 +1,16 @@
-//! The command line: `textio [--view] [file]`.
+//! The command line: `textio [--view] [file-or-folder]`.
 
 use serde_json::{json, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const USAGE: &str = "\
 Textio: a calm editor for Markdown and other plain-text formats.
 
-Usage: textio [options] [file]
+Usage: textio [options] [file-or-folder]
 
   file             Open this file. One that doesn't exist yet is created when
                    you save.
+  folder           Open this folder in the file explorer. Use . for the current folder.
   -v, --view       Open the file rendered, in the view mode, not in the editor.
   -h, --help       Show this help.
   -V, --version    Show the version.
@@ -17,7 +18,7 @@ Usage: textio [options] [file]
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Cli {
-    /// The file to open, as the page receives it: `{ "path": …, "view": … }`.
+    /// The file or folder to open, as the page receives it.
     pub open: Option<Value>,
     /// `--measure-startup`: log the start time and quit.
     pub measure: bool,
@@ -33,7 +34,7 @@ pub struct Exit(pub String, pub i32);
 pub fn parse(args: impl IntoIterator<Item = String>, cwd: &Path) -> Result<Cli, Exit> {
     let mut cli = Cli::default();
     let mut view = false;
-    let mut file: Option<String> = None;
+    let mut path = None;
     let mut flags = true;
     for arg in args {
         match arg.as_str() {
@@ -46,17 +47,30 @@ pub fn parse(args: impl IntoIterator<Item = String>, cwd: &Path) -> Result<Cli, 
             _ if flags && arg.len() > 1 && arg.starts_with('-') => {
                 return Err(Exit(format!("textio: unknown option {arg}\n\n{USAGE}"), 2));
             }
-            _ if file.is_some() => {
-                return Err(Exit("textio: one file at a time; each file gets its own window\n".into(), 2));
+            _ if path.is_some() => {
+                return Err(Exit("textio: one file or folder at a time\n".into(), 2));
             }
-            _ => file = Some(arg),
+            _ => path = Some(cwd.join(arg)),
         }
     }
-    cli.open = file.map(|file| json!({ "path": cwd.join(file), "view": view }));
+    cli.open = path.map(|path| open_request(path, view));
     Ok(cli)
 }
 
-/// The `textio://` link that asks a running Textio to open this file. A link
+fn open_request(path: PathBuf, view: bool) -> Value {
+    if path.is_dir() {
+        // Resolve . and .. without adding a verbatim path prefix on Windows.
+        #[cfg(windows)]
+        let folder = std::path::absolute(&path);
+        #[cfg(not(windows))]
+        let folder = path.canonicalize();
+        json!({ "path": folder.unwrap_or(path), "folder": true })
+    } else {
+        json!({ "path": path, "view": view })
+    }
+}
+
+/// The `textio://` link that asks a running Textio to open this path. A link
 /// can also name a file that doesn't exist yet, which a file URL can't.
 #[cfg(any(target_os = "macos", test))]
 pub fn to_url(request: &Value) -> Option<String> {
@@ -65,7 +79,7 @@ pub fn to_url(request: &Value) -> Option<String> {
     Some(format!("textio{}{view}", &file.as_str()["file".len()..]))
 }
 
-/// The file a link or a file URL from the OS asks for.
+/// The file or folder a link or a file URL from the OS asks for.
 #[cfg(any(target_os = "macos", test))]
 pub fn from_url(url: &tauri::Url) -> Option<Value> {
     let file = match url.scheme() {
@@ -73,7 +87,7 @@ pub fn from_url(url: &tauri::Url) -> Option<Value> {
         "textio" => tauri::Url::parse(&format!("file://{}", url.path())).ok()?,
         _ => return None,
     };
-    Some(json!({ "path": file.to_file_path().ok()?, "view": url.query() == Some("view") }))
+    Some(open_request(file.to_file_path().ok()?, url.query() == Some("view")))
 }
 
 #[cfg(test)]
@@ -91,6 +105,27 @@ mod tests {
     #[test]
     fn no_arguments_just_start_the_app() {
         assert_eq!(parse_args(&[]), Ok(Cli::default()));
+    }
+
+    #[test]
+    fn dot_opens_the_current_folder_in_the_explorer() {
+        let here = std::env::current_dir().unwrap();
+        let cli = parse([".".into()], &here).unwrap();
+        assert_eq!(cli.open, Some(json!({ "path": here, "folder": true })));
+    }
+
+    #[test]
+    fn a_named_folder_survives_the_trip_through_a_link() {
+        let parent = std::env::temp_dir();
+        let name = format!("Textio notes 100% {}", std::process::id());
+        let folder = parent.join(&name);
+        std::fs::create_dir(&folder).unwrap();
+        let request = parse(["--view".into(), name], &parent).unwrap().open.unwrap();
+        let url = tauri::Url::parse(&to_url(&request).unwrap()).unwrap();
+        let received = from_url(&url);
+        std::fs::remove_dir(folder).unwrap();
+        assert_eq!(request["folder"], true);
+        assert_eq!(received, Some(request));
     }
 
     #[test]

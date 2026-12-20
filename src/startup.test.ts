@@ -1,34 +1,63 @@
 // @vitest-environment jsdom
-import { EditorView } from '@codemirror/view';
 import { clearMocks, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
-import { afterAll, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import ink from './themes/ink.json';
 import paper from './themes/paper.json';
 
-afterAll(() => {
+afterEach(async () => {
+  const { EditorView } = await import('@codemirror/view');
   EditorView.findFromDOM(document.querySelector('.cm-editor')!)?.destroy();
   clearMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  vi.doUnmock('./preview');
+  vi.resetModules();
 });
 
-test('--view finishes evaluating the entry before preview needs it, scrolls, then handles queued files', async () => {
+beforeEach(() => {
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setInterval'] });
   vi.stubGlobal('matchMedia', () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {} }));
   Range.prototype.getClientRects = vi.fn(() => [] as unknown as DOMRectList);
   HTMLElement.prototype.scrollTo = vi.fn();
-  const scrolled = vi.fn();
-  HTMLElement.prototype.scrollIntoView = function (how) { scrolled(this.textContent, how); };
   vi.stubGlobal('CSS', { escape: (id: string) => id });
+  document.body.className = '';
   document.body.innerHTML = '<main id="editor"></main>';
   window.__TEXTIO__ = {
     settings: { modeButton: false },
     themes: { light: { ...paper, type: 'light' }, dark: { ...ink, type: 'dark' } },
-    session: null, restore: false, open: { path: 'note.md', view: true, id: 'Part two' }, notices: ['Startup notice'], measure: true,
+    session: null, restore: false, open: null, notices: [], measure: false,
   };
+  mockWindows('main');
+});
+
+test('a folder opens its tree and keeps keyboard focus without reading a document', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  window.__TEXTIO__.session = { lastFile: '/old/note.md', folder: '/old' };
+  window.__TEXTIO__.open = { path: '/My notes', folder: true };
+  const reads: unknown[] = [];
+  const pending = vi.fn();
+  mockIPC((cmd, args) => {
+    if (cmd === 'read_file') reads.push(args);
+    if (cmd === 'explorer_list' && args && 'folder' in args && args.folder === '/My notes') {
+      return [{ name: 'example.md', path: '/My notes/example.md', directory: false }];
+    }
+    if (cmd === 'take_open_request') pending();
+  });
+  await import('./main');
+  await vi.waitFor(() => expect(pending).toHaveBeenCalled());
+  expect(reads).toEqual([]);
+  expect(document.querySelector('[role=treeitem]')?.getAttribute('title')).toBe('/My notes/example.md');
+  expect(document.activeElement).toBe(document.querySelector('#explorer > input'));
+});
+
+test('--view finishes evaluating the entry before preview needs it, scrolls, then handles queued files', async () => {
+  const scrolled = vi.fn();
+  HTMLElement.prototype.scrollIntoView = function (how) { scrolled(this.textContent, how); };
+  window.__TEXTIO__.open = { path: 'note.md', view: true, id: 'Part two' };
+  window.__TEXTIO__.notices = ['Startup notice'];
+  window.__TEXTIO__.measure = true;
   const events: string[] = [];
   const ready = vi.fn();
-  mockWindows('main');
   mockIPC((cmd, args) => {
     if (cmd === 'startup_done') ready(document.activeElement?.id);
     if (cmd === 'read_file') return '# Opened\n\n## Part two';
