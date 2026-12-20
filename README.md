@@ -7,16 +7,17 @@ explorer, searchable commands, and settings a shortcut away.
 
 [Website](https://nikitatln.github.io/Textio/) · [GitHub Releases](https://github.com/NikitaTLN/Textio/releases) · [SHA-256 checksums](https://nikitatln.github.io/Textio/downloads/SHA256SUMS.txt)
 
-## Download Textio 0.2.0
+## Download Textio 0.3.0
+
+New in 0.3.0 — run [`textio .`](#from-the-terminal) to open the current
+folder in the file explorer.
 
 | Platform | Download | Installation |
 |---|---|---|
 | Windows x64 (Experimental) | [Download the EXE](https://nikitatln.github.io/Textio/downloads/Textio-Windows-x64-Setup.exe) | Run the installer and follow the prompts. The installer is unsigned, so Windows may show an unknown-publisher or SmartScreen warning. |
 | macOS (Apple silicon) | [Download the DMG](https://nikitatln.github.io/Textio/downloads/Textio-macOS-arm64.dmg) | Open the disk image, drag **Textio** to **Applications**, and launch it from there. The app is ad hoc signed and unnotarized, so Gatekeeper may block the first launch. |
 
-On GitHub’s hosted Windows runner, Textio 0.2.0 took a median of
-[555 ms over ten warm starts](https://github.com/NikitaTLN/Textio/actions/runs/50564983841/job/156023835070).
-The target is under 300 ms.
+Windows support is experimental. The target for a warm start is under 300 ms.
 
 To verify a download, run the command for your platform in the download folder
 and compare its result with the matching line in
@@ -160,7 +161,8 @@ mkdir -p ~/.local/bin
 ln -s /Applications/Textio.app/Contents/MacOS/textio ~/.local/bin/textio
 ```
 
-On other platforms, put the `textio` binary on your `PATH`.
+On Windows, add the folder containing `textio.exe` to your user `Path`
+and open a new terminal. On Linux, put the `textio` binary on your `PATH`.
 
 ## Develop
 

@@ -13,6 +13,9 @@ test('the website and README offer the desktop version', () => {
   expect(cargo.match(/^version = "(.+)"/m)?.[1]).toBe(version);
   expect(readme.match(/^## Download Textio (.+)$/m)?.[1]).toBe(version);
   expect(document.querySelector('.brand a')?.textContent).toBe(`v${version}`);
+  const downloads = Array.from(document.querySelectorAll('a[href^="downloads/"]'), (a) => a.getAttribute('href'));
+  expect(downloads).toEqual(['Textio-Windows-x64-Setup.exe', 'Textio-macOS-arm64.dmg', 'SHA256SUMS.txt']
+    .map((file) => `downloads/${file}?v=${version}`));
 });
 
 test('the entire website starts in Ink and follows the selected theme', () => {
