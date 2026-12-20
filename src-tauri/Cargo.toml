@@ -1,6 +1,6 @@
 [package]
 name = "textio"
-version = "0.1.0"
+version = "0.2.0"
 description = "A lightweight, fast, calm editor for Markdown and Markdown-like formats"
 edition = "2021"
 license = "MIT"
